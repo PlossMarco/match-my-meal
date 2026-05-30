@@ -1,23 +1,44 @@
-import { View, Text, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, Dimensions, ActivityIndicator } from 'react-native';
 import Swiper from 'react-native-deck-swiper';
+import { useRecipes } from '../hooks/useRecipes';
+import { Recipe } from '../types';
 
 const { height } = Dimensions.get('window');
 
-const DUMMY_RECIPES = [
-  { id: '1', title: 'Spaghetti Carbonara', prepTime: 20, vegan: false, vegetarian: false },
-  { id: '2', title: 'Margherita Pizza', prepTime: 30, vegan: true, vegetarian: true },
-  { id: '3', title: 'Chicken Curry', prepTime: 45, vegan: false, vegetarian: false },
-  { id: '4', title: 'Caesar Salad', prepTime: 15, vegan: false, vegetarian: true },
-  { id: '5', title: 'Beef Burger', prepTime: 25, vegan: false, vegetarian: false },
-];
-
 export const SwipeScreen = () => {
+  const { recipes, loading, error } = useRecipes();
+
+  if (loading) {
+    return (
+      <View style={styles.centered}>
+        <ActivityIndicator size="large" color="#333" />
+        <Text style={styles.loadingText}>Rezepte werden geladen...</Text>
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <View style={styles.centered}>
+        <Text style={styles.errorText}>{error}</Text>
+      </View>
+    );
+  }
+
+  if (recipes.length === 0) {
+    return (
+      <View style={styles.centered}>
+        <Text style={styles.emptyText}>Keine Rezepte gefunden</Text>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <Text style={styles.header}>Was kochst du heute?</Text>
       <Swiper
-        cards={DUMMY_RECIPES}
-        renderCard={(recipe) => (
+        cards={recipes}
+        renderCard={(recipe: Recipe) => (
           <View style={styles.card}>
             <View style={styles.imagePlaceholder}>
               <Text style={styles.emoji}>🍽️</Text>
@@ -26,7 +47,7 @@ export const SwipeScreen = () => {
               <Text style={styles.title}>{recipe.title}</Text>
               <View style={styles.tags}>
                 <View style={styles.tag}>
-                  <Text style={styles.tagText}>⏱ {recipe.prepTime} Min</Text>
+                  <Text style={styles.tagText}>⏱ {recipe.prep_time} Min</Text>
                 </View>
                 {recipe.vegan && (
                   <View style={[styles.tag, styles.tagGreen]}>
@@ -42,8 +63,8 @@ export const SwipeScreen = () => {
             </View>
           </View>
         )}
-        onSwipedRight={(index) => console.log('Liked:', DUMMY_RECIPES[index].title)}
-        onSwipedLeft={(index) => console.log('Disliked:', DUMMY_RECIPES[index].title)}
+        onSwipedRight={(index) => console.log('Liked:', recipes[index].title)}
+        onSwipedLeft={(index) => console.log('Disliked:', recipes[index].title)}
         onSwipedAll={() => console.log('Alle Rezepte geswiped')}
         backgroundColor='transparent'
         stackSize={3}
@@ -86,6 +107,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#f5f5f5',
   },
+  centered: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   header: {
     fontSize: 22,
     fontWeight: '500',
@@ -93,6 +119,19 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 60,
     marginBottom: 10,
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 16,
+    color: '#888',
+  },
+  errorText: {
+    fontSize: 16,
+    color: '#e24b4a',
+  },
+  emptyText: {
+    fontSize: 16,
+    color: '#888',
   },
   card: {
     height: height * 0.65,
