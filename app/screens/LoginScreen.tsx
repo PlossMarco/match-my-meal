@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase';
 const LoginScreen = ({ navigation }: any) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-
+const [isRegistering, setIsRegistering] = useState(false);
   const handleLogin = async () => {
   const { error } = await supabase.auth.signInWithPassword({
     email,
@@ -22,7 +22,9 @@ const LoginScreen = ({ navigation }: any) => {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Willkommen</Text>
+      <Text style={styles.title}>
+  {isRegistering ? 'Registrieren' : 'Willkommen'}
+</Text>
       <TextInput
   style={styles.input}
   placeholder="Email"
@@ -39,7 +41,9 @@ const LoginScreen = ({ navigation }: any) => {
   secureTextEntry
 />
 <TouchableOpacity style={styles.button} onPress={handleLogin}>
-  <Text style={styles.buttonText}>Einloggen</Text>
+  <Text style={styles.buttonText}>
+  {isRegistering ? 'Registrieren' : 'Einloggen'}
+</Text>
 </TouchableOpacity>
     </View>
   );
