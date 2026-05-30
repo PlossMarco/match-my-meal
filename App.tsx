@@ -5,6 +5,8 @@ import { SwipeScreen } from './app/screens/SwipeScreen';
 import { FavoritesScreen } from './app/screens/FavoritesScreen';
 import { ProfileScreen } from './app/screens/ProfileScreen';
 import LoginScreen from './app/screens/LoginScreen';
+import { useState, useEffect } from 'react';
+import { supabase } from './app/lib/supabase';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -20,12 +22,25 @@ const TabNavigator = () => {
 };
 
 export default function App() {
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  useEffect(() => {
+  supabase.auth.getSession().then(({ data: { session } }) => {
+    setIsLoggedIn(session !== null);
+  });
+
+  supabase.auth.onAuthStateChange((_event, session) => {
+    setIsLoggedIn(session !== null);
+  });
+}, []);
   return (
     <NavigationContainer>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="Login" component={LoginScreen} />
-        <Stack.Screen name="Main" component={TabNavigator} />
-      </Stack.Navigator>
+  {isLoggedIn ? (
+    <Stack.Screen name="Main" component={TabNavigator} />
+  ) : (
+    <Stack.Screen name="Login" component={LoginScreen} />
+  )}
+</Stack.Navigator>
     </NavigationContainer>
   );
 }
