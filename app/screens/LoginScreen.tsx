@@ -6,6 +6,7 @@ const LoginScreen = ({ navigation }: any) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isRegistering, setIsRegistering] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleLogin = async () => {
     const { error } = await supabase.auth.signInWithPassword({
@@ -14,9 +15,9 @@ const LoginScreen = ({ navigation }: any) => {
     });
 
     if (error) {
-      console.log('Fehler:', error.message);
+      setError(error.message);
     } else {
-      console.log('Erfolgreich eingeloggt!');
+      setError(null);
       navigation.navigate('Main');
     }
   };
@@ -28,9 +29,9 @@ const LoginScreen = ({ navigation }: any) => {
     });
 
     if (error) {
-      console.log('Fehler:', error.message);
+      setError(error.message);
     } else {
-      console.log('Erfolgreich registriert!');
+      setError(null);
       navigation.navigate('Main');
     }
   };
@@ -55,6 +56,9 @@ const LoginScreen = ({ navigation }: any) => {
         onChangeText={setPassword}
         secureTextEntry
       />
+      {error && (
+        <Text style={styles.errorText}>{error}</Text>
+      )}
       <TouchableOpacity
         style={styles.button}
         onPress={isRegistering ? handleRegister : handleLogin}
@@ -92,6 +96,11 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 12,
     fontSize: 16,
+    marginBottom: 16,
+  },
+  errorText: {
+    color: '#e24b4a',
+    fontSize: 14,
     marginBottom: 16,
   },
   button: {
