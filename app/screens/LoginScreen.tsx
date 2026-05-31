@@ -18,7 +18,6 @@ const LoginScreen = ({ navigation }: any) => {
       setError(error.message);
     } else {
       setError(null);
-      navigation.navigate('Main');
     }
   };
 
@@ -32,7 +31,6 @@ const LoginScreen = ({ navigation }: any) => {
       setError(error.message);
     } else {
       setError(null);
-      navigation.navigate('Main');
     }
   };
 

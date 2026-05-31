@@ -1,12 +1,22 @@
-import { View, Text, StyleSheet, Dimensions, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Dimensions, ActivityIndicator, Modal, TouchableOpacity } from 'react-native';
 import Swiper from 'react-native-deck-swiper';
 import { useRecipes } from '../hooks/useRecipes';
 import { Recipe } from '../types';
+import { useSwipe } from '../hooks/useSwipe';
+import { useState, useEffect } from 'react';
 
 const { height } = Dimensions.get('window');
 
 export const SwipeScreen = () => {
-  const { recipes, loading, error } = useRecipes();
+  const { recipes, loading, error, reload } = useRecipes();
+  
+  const { handleSwipe, showHidePrompt, hideRecipe, dismissPrompt } = useSwipe();
+  const [swiperKey, setSwiperKey] = useState(0);
+  useEffect(() => {
+  if (swiperKey > 0) {
+    reload(true);
+  }
+}, [swiperKey]);
 
   if (loading) {
     return (
@@ -37,6 +47,7 @@ export const SwipeScreen = () => {
     <View style={styles.container}>
       <Text style={styles.header}>Was kochst du heute?</Text>
       <Swiper
+      key={swiperKey}
         cards={recipes}
         renderCard={(recipe: Recipe) => (
           <View style={styles.card}>
@@ -63,9 +74,11 @@ export const SwipeScreen = () => {
             </View>
           </View>
         )}
-        onSwipedRight={(index) => console.log('Liked:', recipes[index].title)}
-        onSwipedLeft={(index) => console.log('Disliked:', recipes[index].title)}
-        onSwipedAll={() => console.log('Alle Rezepte geswiped')}
+        onSwipedRight={(index) => handleSwipe(recipes[index].id, 'right')}
+        onSwipedLeft={(index) => handleSwipe(recipes[index].id, 'left')}
+        onSwipedAll={() => {
+  setSwiperKey(prev => prev + 1);
+}}
         backgroundColor='transparent'
         stackSize={3}
         cardIndex={0}
@@ -98,6 +111,22 @@ export const SwipeScreen = () => {
           },
         }}
       />
+      <Modal visible={showHidePrompt} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Rezept ausblenden?</Text>
+            <Text style={styles.modalText}>
+              Du hast dieses Rezept mehrmals abgelehnt. Möchtest du es dauerhaft ausblenden?
+            </Text>
+            <TouchableOpacity style={styles.modalButton} onPress={hideRecipe}>
+              <Text style={styles.modalButtonText}>Ja, ausblenden</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.modalButtonSecondary} onPress={dismissPrompt}>
+              <Text style={styles.modalButtonSecondaryText}>Nein, behalten</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -177,5 +206,50 @@ const styles = StyleSheet.create({
   tagText: {
     fontSize: 13,
     color: '#555',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  modalCard: {
+    backgroundColor: 'white',
+    borderRadius: 16,
+    padding: 24,
+    width: '100%',
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '500',
+    marginBottom: 12,
+    color: '#333',
+  },
+  modalText: {
+    fontSize: 15,
+    color: '#666',
+    marginBottom: 24,
+    lineHeight: 22,
+  },
+  modalButton: {
+    backgroundColor: '#333',
+    padding: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  modalButtonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '500',
+  },
+  modalButtonSecondary: {
+    padding: 16,
+    alignItems: 'center',
+  },
+  modalButtonSecondaryText: {
+    color: '#888',
+    fontSize: 16,
   },
 });
