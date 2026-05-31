@@ -5,70 +5,77 @@ import { supabase } from '../lib/supabase';
 const LoginScreen = ({ navigation }: any) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-const [isRegistering, setIsRegistering] = useState(false);
-  const handleLogin = async () => {
-  const { error } = await supabase.auth.signInWithPassword({
-    email,
-    password,
-  });
+  const [isRegistering, setIsRegistering] = useState(false);
 
-  if (error) {
-    console.log('Fehler:', error.message);
-  } else {
-    console.log('Erfolgreich eingeloggt!');
-    navigation.navigate('Main');
-  }
-};
+  const handleLogin = async () => {
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+    if (error) {
+      console.log('Fehler:', error.message);
+    } else {
+      console.log('Erfolgreich eingeloggt!');
+      navigation.navigate('Main');
+    }
+  };
+
+  const handleRegister = async () => {
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+    });
+
+    if (error) {
+      console.log('Fehler:', error.message);
+    } else {
+      console.log('Erfolgreich registriert!');
+      navigation.navigate('Main');
+    }
+  };
 
   return (
     <View style={styles.container}>
       <Text style={styles.title}>
-  {isRegistering ? 'Registrieren' : 'Willkommen'}
-</Text>
+        {isRegistering ? 'Registrieren' : 'Willkommen'}
+      </Text>
       <TextInput
-  style={styles.input}
-  placeholder="Email"
-  value={email}
-  onChangeText={setEmail}
-  keyboardType="email-address"
-  autoCapitalize="none"
-/>
-<TextInput
-  style={styles.input}
-  placeholder="Passwort"
-  value={password}
-  onChangeText={setPassword}
-  secureTextEntry
-/>
-<TouchableOpacity style={styles.button} onPress={handleLogin}>
-  <Text style={styles.buttonText}>
-  {isRegistering ? 'Registrieren' : 'Einloggen'}
-</Text>
-</TouchableOpacity>
+        style={styles.input}
+        placeholder="Email"
+        value={email}
+        onChangeText={setEmail}
+        keyboardType="email-address"
+        autoCapitalize="none"
+      />
+      <TextInput
+        style={styles.input}
+        placeholder="Passwort"
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+      />
+      <TouchableOpacity
+        style={styles.button}
+        onPress={isRegistering ? handleRegister : handleLogin}
+      >
+        <Text style={styles.buttonText}>
+          {isRegistering ? 'Registrieren' : 'Einloggen'}
+        </Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={styles.switchButton}
+        onPress={() => setIsRegistering(!isRegistering)}
+      >
+        <Text style={styles.switchButtonText}>
+          {isRegistering ? 'Bereits registriert? Einloggen' : 'Noch kein Konto? Registrieren'}
+        </Text>
+      </TouchableOpacity>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-    button: {
-  backgroundColor: '#333',
-  padding: 16,
-  borderRadius: 8,
-  alignItems: 'center',
-},
-buttonText: {
-  color: 'white',
-  fontSize: 16,
-  fontWeight: '500',
-},
-    input: {
-  borderWidth: 1,
-  borderColor: '#ddd',
-  borderRadius: 8,
-  padding: 12,
-  fontSize: 16,
-  marginBottom: 16,
-},
   container: {
     flex: 1,
     padding: 24,
@@ -78,6 +85,33 @@ buttonText: {
     fontSize: 28,
     fontWeight: '500',
     marginBottom: 32,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+    marginBottom: 16,
+  },
+  button: {
+    backgroundColor: '#333',
+    padding: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  buttonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '500',
+  },
+  switchButton: {
+    marginTop: 16,
+    alignItems: 'center',
+  },
+  switchButtonText: {
+    color: '#888',
+    fontSize: 14,
   },
 });
 
