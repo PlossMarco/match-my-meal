@@ -1,9 +1,8 @@
-import { View, Text, StyleSheet, TouchableOpacity, Switch, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Switch, ScrollView, TextInput  } from 'react-native';
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { usePreferencesContext } from '../lib/PreferencesContext';
 import { Preferences } from '../hooks/usePreferences';
-import Slider from '@react-native-community/slider';
 
 export const ProfileScreen = () => {
   const { preferences, loading, savePreferences } = usePreferencesContext();
@@ -79,20 +78,20 @@ export const ProfileScreen = () => {
     />
   </View>
   {limitTime && (
-    <View style={styles.sliderRow}>
-      <Text style={styles.rowLabel}>Max. {preferences.max_prep_time} Minuten</Text>
-      <Slider
-        style={{ width: '100%', height: 40 }}
-        minimumValue={10}
-        maximumValue={120}
-        step={5}
-        value={preferences.max_prep_time}
-        onSlidingComplete={(value) => savePreferences({ ...preferences, max_prep_time: value })}
-        minimumTrackTintColor="#333"
-        maximumTrackTintColor="#ddd"
-      />
-    </View>
-  )}
+  <View style={styles.sliderRow}>
+    <Text style={styles.rowLabel}>Maximale Minuten</Text>
+    <TextInput
+      style={styles.timeInput}
+      value={String(preferences.max_prep_time)}
+      onChangeText={(value) => {
+        const num = parseInt(value);
+        if (!isNaN(num)) savePreferences({ ...preferences, max_prep_time: num });
+      }}
+      keyboardType="numeric"
+      maxLength={3}
+    />
+  </View>
+)}
 </View>
 
       <TouchableOpacity onPress={handleLogout} style={styles.logoutButton}>
@@ -103,6 +102,15 @@ export const ProfileScreen = () => {
 };
 
 const styles = StyleSheet.create({
+  timeInput: {
+  borderWidth: 1,
+  borderColor: '#ddd',
+  borderRadius: 8,
+  padding: 8,
+  fontSize: 16,
+  width: 80,
+  textAlign: 'center',
+},
   sliderRow: {
   paddingHorizontal: 16,
   paddingVertical: 12,
