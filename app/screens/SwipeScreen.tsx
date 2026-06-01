@@ -9,9 +9,9 @@ import { usePreferencesContext } from '../lib/PreferencesContext';
 const { height } = Dimensions.get('window');
 
 export const SwipeScreen = () => {
-  const { preferences } = usePreferencesContext();
-const { recipes, loading, error, reload } = useRecipes(preferences);
-  const { handleSwipe, showHidePrompt, hideRecipe, dismissPrompt } = useSwipe();
+  const { preferences, hiddenRecipeIds, hideRecipe: hideRecipeInContext } = usePreferencesContext();
+const { recipes, loading, error, reload } = useRecipes(preferences, hiddenRecipeIds);
+const { handleSwipe, showHidePrompt, hideRecipe, dismissPrompt } = useSwipe(hideRecipeInContext);
   const [swiperKey, setSwiperKey] = useState(0);
   useEffect(() => {
   if (swiperKey > 0) {

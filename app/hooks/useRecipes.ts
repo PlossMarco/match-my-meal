@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase';
 import { Recipe } from '../types';
 import { Preferences } from './usePreferences';
 
-export const useRecipes = (preferences?: Preferences) => {
+export const useRecipes = (preferences?: Preferences, hiddenRecipeIds: string[] = []) => {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -12,10 +12,16 @@ export const useRecipes = (preferences?: Preferences) => {
     try {
       if (!isReload) setLoading(true);
 
+      const hiddenIds = hiddenRecipeIds;
+
       let query = supabase
         .from('recipes')
         .select('*')
         .order('created_at', { ascending: false });
+
+      if (hiddenIds.length > 0) {
+        query = query.not('id', 'in', `(${hiddenIds.join(',')})`);
+      }
 
       if (preferences) {
         if (preferences.vegan) query = query.eq('vegan', true);
@@ -36,22 +42,24 @@ export const useRecipes = (preferences?: Preferences) => {
     }
   };
 
- useEffect(() => {
-  loadRecipes();
-}, [
-  preferences?.vegan,
-  preferences?.vegetarian,
-  preferences?.pescetarian,
-  preferences?.gluten_free,
-  preferences?.lactose_free,
-  preferences?.low_carb,
-  preferences?.keto,
-  preferences?.fructose_free,
-  preferences?.histamine_free,
-  preferences?.diabetes_friendly,
-  preferences?.halal,
-  preferences?.kosher,
-  preferences?.max_prep_time,
-]);
+  useEffect(() => {
+    loadRecipes();
+  }, [
+    preferences?.vegan,
+    preferences?.vegetarian,
+    preferences?.pescetarian,
+    preferences?.gluten_free,
+    preferences?.lactose_free,
+    preferences?.low_carb,
+    preferences?.keto,
+    preferences?.fructose_free,
+    preferences?.histamine_free,
+    preferences?.diabetes_friendly,
+    preferences?.halal,
+    preferences?.kosher,
+    preferences?.max_prep_time,
+    hiddenRecipeIds.length,
+  ]);
+
   return { recipes, loading, error, reload: loadRecipes };
 };

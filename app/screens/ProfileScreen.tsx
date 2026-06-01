@@ -1,12 +1,14 @@
-import { View, Text, StyleSheet, TouchableOpacity, Switch, ScrollView, TextInput  } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Switch, ScrollView, TextInput } from 'react-native';
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { usePreferencesContext } from '../lib/PreferencesContext';
 import { Preferences } from '../hooks/usePreferences';
+import { useHiddenRecipes } from '../hooks/useHiddenRecipes';
 
 export const ProfileScreen = () => {
-  const { preferences, loading, savePreferences } = usePreferencesContext();
+  const { preferences, loading, savePreferences, unhideRecipe } = usePreferencesContext();
   const [limitTime, setLimitTime] = useState(preferences.max_prep_time < 120);
+  const { hiddenRecipes } = useHiddenRecipes();
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
@@ -17,7 +19,6 @@ export const ProfileScreen = () => {
       savePreferences({ ...preferences, [key]: !preferences[key] });
     }
   };
-
 
   const renderToggle = (label: string, key: keyof Preferences) => (
     <View style={styles.row} key={key}>
@@ -66,33 +67,49 @@ export const ProfileScreen = () => {
       </View>
 
       <Text style={styles.sectionTitle}>Zubereitungszeit</Text>
-<View style={styles.section}>
-  <View style={styles.row}>
-    <Text style={styles.rowLabel}>Zeit begrenzen</Text>
-    <Switch
-      value={limitTime}
-      onValueChange={(value) => {
-        setLimitTime(value);
-        if (!value) savePreferences({ ...preferences, max_prep_time: 120 });
-      }}
-    />
-  </View>
-  {limitTime && (
-  <View style={styles.sliderRow}>
-    <Text style={styles.rowLabel}>Maximale Minuten</Text>
-    <TextInput
-      style={styles.timeInput}
-      value={String(preferences.max_prep_time)}
-      onChangeText={(value) => {
-        const num = parseInt(value);
-        if (!isNaN(num)) savePreferences({ ...preferences, max_prep_time: num });
-      }}
-      keyboardType="numeric"
-      maxLength={3}
-    />
-  </View>
-)}
-</View>
+      <View style={styles.section}>
+        <View style={styles.row}>
+          <Text style={styles.rowLabel}>Zeit begrenzen</Text>
+          <Switch
+            value={limitTime}
+            onValueChange={(value) => {
+              setLimitTime(value);
+              if (!value) savePreferences({ ...preferences, max_prep_time: 120 });
+            }}
+          />
+        </View>
+        {limitTime && (
+          <View style={styles.sliderRow}>
+            <Text style={styles.rowLabel}>Maximale Minuten</Text>
+            <TextInput
+              style={styles.timeInput}
+              value={String(preferences.max_prep_time)}
+              onChangeText={(value) => {
+                const num = parseInt(value);
+                if (!isNaN(num)) savePreferences({ ...preferences, max_prep_time: num });
+              }}
+              keyboardType="numeric"
+              maxLength={3}
+            />
+          </View>
+        )}
+      </View>
+
+      {hiddenRecipes.length > 0 && (
+        <>
+          <Text style={styles.sectionTitle}>Ausgeblendete Rezepte</Text>
+          <View style={styles.section}>
+            {hiddenRecipes.map(recipe => (
+              <View style={styles.row} key={recipe.id}>
+                <Text style={styles.rowLabel}>{recipe.title}</Text>
+                <TouchableOpacity onPress={() => unhideRecipe(recipe.id)}>
+                  <Text style={styles.unhideText}>Einblenden</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
+        </>
+      )}
 
       <TouchableOpacity onPress={handleLogout} style={styles.logoutButton}>
         <Text style={styles.logoutButtonText}>Abmelden</Text>
@@ -102,19 +119,6 @@ export const ProfileScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  timeInput: {
-  borderWidth: 1,
-  borderColor: '#ddd',
-  borderRadius: 8,
-  padding: 8,
-  fontSize: 16,
-  width: 80,
-  textAlign: 'center',
-},
-  sliderRow: {
-  paddingHorizontal: 16,
-  paddingVertical: 12,
-},
   container: {
     flex: 1,
     backgroundColor: '#f5f5f5',
@@ -160,6 +164,24 @@ const styles = StyleSheet.create({
   rowLabel: {
     fontSize: 16,
     color: '#333',
+  },
+  sliderRow: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  timeInput: {
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 8,
+    padding: 8,
+    fontSize: 16,
+    width: 80,
+    textAlign: 'center',
+  },
+  unhideText: {
+    color: '#333',
+    fontSize: 14,
+    fontWeight: '500',
   },
   logoutButton: {
     margin: 16,

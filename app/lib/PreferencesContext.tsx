@@ -23,31 +23,48 @@ interface PreferencesContextType {
   preferences: Preferences;
   savePreferences: (newPreferences: Preferences) => Promise<void>;
   loading: boolean;
+  hiddenRecipeIds: string[];
+  unhideRecipe: (recipeId: string) => Promise<void>;
+  hideRecipe: (recipeId: string) => Promise<void>;
 }
 
 const PreferencesContext = createContext<PreferencesContextType>({
   preferences: DEFAULT_PREFERENCES,
   savePreferences: async () => {},
   loading: true,
+  hiddenRecipeIds: [],
+  unhideRecipe: async () => {},
+  hideRecipe: async () => {},
 });
 
 export const PreferencesProvider = ({ children }: { children: ReactNode }) => {
   const [preferences, setPreferences] = useState<Preferences>(DEFAULT_PREFERENCES);
   const [loading, setLoading] = useState(true);
+  const [hiddenRecipeIds, setHiddenRecipeIds] = useState<string[]>([]);
 
   useEffect(() => {
-    const loadPreferences = async () => {
+    const loadData = async () => {
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return;
 
-        const { data } = await supabase
+        // Präferenzen laden
+        const { data: prefsData } = await supabase
           .from('user_preferences')
           .select('*')
           .eq('user_id', user.id)
           .maybeSingle();
 
-        if (data) setPreferences(data);
+        if (prefsData) setPreferences(prefsData);
+
+        // Ausgeblendete Rezepte laden
+        const { data: hiddenData } = await supabase
+          .from('user_recipe_preferences')
+          .select('recipe_id')
+          .eq('user_id', user.id)
+          .eq('hidden', true);
+
+        setHiddenRecipeIds(hiddenData?.map((h: any) => h.recipe_id) || []);
       } catch (err) {
         console.error(err);
       } finally {
@@ -55,7 +72,7 @@ export const PreferencesProvider = ({ children }: { children: ReactNode }) => {
       }
     };
 
-    loadPreferences();
+    loadData();
   }, []);
 
   const savePreferences = async (newPreferences: Preferences) => {
@@ -77,8 +94,42 @@ export const PreferencesProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const unhideRecipe = async (recipeId: string) => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      await supabase
+        .from('user_recipe_preferences')
+        .update({ hidden: false, consecutive_dislikes: 0 })
+        .eq('user_id', user.id)
+        .eq('recipe_id', recipeId);
+
+      setHiddenRecipeIds(prev => prev.filter(id => id !== recipeId));
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const hideRecipe = async (recipeId: string) => {
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+
+    await supabase
+      .from('user_recipe_preferences')
+      .update({ hidden: true, updated_at: new Date() })
+      .eq('user_id', user.id)
+      .eq('recipe_id', recipeId);
+
+    setHiddenRecipeIds(prev => [...prev, recipeId]);
+  } catch (err) {
+    console.error(err);
+  }
+};
+
   return (
-    <PreferencesContext.Provider value={{ preferences, savePreferences, loading }}>
+    <PreferencesContext.Provider value={{ preferences, savePreferences, loading, hiddenRecipeIds, unhideRecipe, hideRecipe }}>
       {children}
     </PreferencesContext.Provider>
   );

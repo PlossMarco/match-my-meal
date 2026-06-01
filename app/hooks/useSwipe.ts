@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 
-export const useSwipe = () => {
+export const useSwipe = (onHideRecipe: (recipeId: string) => Promise<void>) => {
   const [showHidePrompt, setShowHidePrompt] = useState(false);
   const [promptRecipeId, setPromptRecipeId] = useState<string | null>(null);
 
@@ -67,19 +67,11 @@ export const useSwipe = () => {
   };
 
   const hideRecipe = async () => {
-    if (!promptRecipeId) return;
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-
-    await supabase
-      .from('user_recipe_preferences')
-      .update({ hidden: true, updated_at: new Date() })
-      .eq('user_id', user.id)
-      .eq('recipe_id', promptRecipeId);
-
-    setShowHidePrompt(false);
-    setPromptRecipeId(null);
-  };
+  if (!promptRecipeId) return;
+  await onHideRecipe(promptRecipeId);
+  setShowHidePrompt(false);
+  setPromptRecipeId(null);
+};
 
   const dismissPrompt = () => {
     setShowHidePrompt(false);
