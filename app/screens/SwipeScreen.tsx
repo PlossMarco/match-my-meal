@@ -74,8 +74,8 @@ export const SwipeScreen = () => {
             </View>
           </View>
         )}
-        onSwipedRight={(index) => handleSwipe(recipes[index].id, 'right')}
-        onSwipedLeft={(index) => handleSwipe(recipes[index].id, 'left')}
+        onSwipedRight={(index) => handleSwipe(recipes[index].id, 'left')}
+        onSwipedLeft={(index) => handleSwipe(recipes[index].id, 'right')}
         onSwipedAll={() => {
   setSwiperKey(prev => prev + 1);
 }}

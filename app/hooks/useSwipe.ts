@@ -24,7 +24,7 @@ export const useSwipe = () => {
       .eq('recipe_id', recipeId)
       .single();
 
-    if (direction === 'right') {
+    if (direction === 'left') {
       // Like – consecutive_dislikes zurücksetzen
       if (existing) {
         await supabase
