@@ -4,12 +4,13 @@ import { useRecipes } from '../hooks/useRecipes';
 import { Recipe } from '../types';
 import { useSwipe } from '../hooks/useSwipe';
 import { useState, useEffect } from 'react';
+import { usePreferencesContext } from '../lib/PreferencesContext';
 
 const { height } = Dimensions.get('window');
 
 export const SwipeScreen = () => {
-  const { recipes, loading, error, reload } = useRecipes();
-  
+  const { preferences } = usePreferencesContext();
+const { recipes, loading, error, reload } = useRecipes(preferences);
   const { handleSwipe, showHidePrompt, hideRecipe, dismissPrompt } = useSwipe();
   const [swiperKey, setSwiperKey] = useState(0);
   useEffect(() => {

@@ -1,9 +1,10 @@
 import { View, Text, StyleSheet, TouchableOpacity, Switch, ScrollView } from 'react-native';
 import { supabase } from '../lib/supabase';
-import { usePreferences, Preferences } from '../hooks/usePreferences';
+import { usePreferencesContext } from '../lib/PreferencesContext';
+import { Preferences } from '../hooks/usePreferences';
 
 export const ProfileScreen = () => {
-  const { preferences, loading, saving, savePreferences } = usePreferences();
+  const { preferences, loading, savePreferences } = usePreferencesContext();
 
   const handleLogout = async () => {
     await supabase.auth.signOut();

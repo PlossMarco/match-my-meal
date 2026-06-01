@@ -7,6 +7,7 @@ import { ProfileScreen } from './app/screens/ProfileScreen';
 import LoginScreen from './app/screens/LoginScreen';
 import { useState, useEffect } from 'react';
 import { supabase } from './app/lib/supabase';
+import { PreferencesProvider } from './app/lib/PreferencesContext';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -24,23 +25,26 @@ const TabNavigator = () => {
 export default function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   useEffect(() => {
-  supabase.auth.getSession().then(({ data: { session } }) => {
-    setIsLoggedIn(session !== null);
-  });
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setIsLoggedIn(session !== null);
+    });
 
-  supabase.auth.onAuthStateChange((_event, session) => {
-    setIsLoggedIn(session !== null);
-  });
-}, []);
+    supabase.auth.onAuthStateChange((_event, session) => {
+      setIsLoggedIn(session !== null);
+    });
+  }, []);
+
   return (
-    <NavigationContainer>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-  {isLoggedIn ? (
-    <Stack.Screen name="Main" component={TabNavigator} />
-  ) : (
-    <Stack.Screen name="Login" component={LoginScreen} />
-  )}
-</Stack.Navigator>
-    </NavigationContainer>
+    <PreferencesProvider>
+      <NavigationContainer>
+        <Stack.Navigator screenOptions={{ headerShown: false }}>
+          {isLoggedIn ? (
+            <Stack.Screen name="Main" component={TabNavigator} />
+          ) : (
+            <Stack.Screen name="Login" component={LoginScreen} />
+          )}
+        </Stack.Navigator>
+      </NavigationContainer>
+    </PreferencesProvider>
   );
 }
