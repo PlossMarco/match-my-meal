@@ -1,10 +1,13 @@
 import { View, Text, StyleSheet, TouchableOpacity, Switch, ScrollView } from 'react-native';
+import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { usePreferencesContext } from '../lib/PreferencesContext';
 import { Preferences } from '../hooks/usePreferences';
+import Slider from '@react-native-community/slider';
 
 export const ProfileScreen = () => {
   const { preferences, loading, savePreferences } = usePreferencesContext();
+  const [limitTime, setLimitTime] = useState(preferences.max_prep_time < 120);
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
@@ -15,6 +18,7 @@ export const ProfileScreen = () => {
       savePreferences({ ...preferences, [key]: !preferences[key] });
     }
   };
+
 
   const renderToggle = (label: string, key: keyof Preferences) => (
     <View style={styles.row} key={key}>
@@ -62,6 +66,35 @@ export const ProfileScreen = () => {
         {renderToggle('Koscher', 'kosher')}
       </View>
 
+      <Text style={styles.sectionTitle}>Zubereitungszeit</Text>
+<View style={styles.section}>
+  <View style={styles.row}>
+    <Text style={styles.rowLabel}>Zeit begrenzen</Text>
+    <Switch
+      value={limitTime}
+      onValueChange={(value) => {
+        setLimitTime(value);
+        if (!value) savePreferences({ ...preferences, max_prep_time: 120 });
+      }}
+    />
+  </View>
+  {limitTime && (
+    <View style={styles.sliderRow}>
+      <Text style={styles.rowLabel}>Max. {preferences.max_prep_time} Minuten</Text>
+      <Slider
+        style={{ width: '100%', height: 40 }}
+        minimumValue={10}
+        maximumValue={120}
+        step={5}
+        value={preferences.max_prep_time}
+        onSlidingComplete={(value) => savePreferences({ ...preferences, max_prep_time: value })}
+        minimumTrackTintColor="#333"
+        maximumTrackTintColor="#ddd"
+      />
+    </View>
+  )}
+</View>
+
       <TouchableOpacity onPress={handleLogout} style={styles.logoutButton}>
         <Text style={styles.logoutButtonText}>Abmelden</Text>
       </TouchableOpacity>
@@ -70,6 +103,10 @@ export const ProfileScreen = () => {
 };
 
 const styles = StyleSheet.create({
+  sliderRow: {
+  paddingHorizontal: 16,
+  paddingVertical: 12,
+},
   container: {
     flex: 1,
     backgroundColor: '#f5f5f5',

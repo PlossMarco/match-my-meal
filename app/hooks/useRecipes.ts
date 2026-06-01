@@ -9,8 +9,6 @@ export const useRecipes = (preferences?: Preferences) => {
   const [error, setError] = useState<string | null>(null);
 
   const loadRecipes = async (isReload = false) => {
-    console.log('Loading recipes with vegan:', preferences?.vegan);
-    console.log('Loading with preferences:', preferences);
     try {
       if (!isReload) setLoading(true);
 
