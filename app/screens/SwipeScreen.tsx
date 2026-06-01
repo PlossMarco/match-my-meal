@@ -6,19 +6,32 @@ import { useSwipe } from '../hooks/useSwipe';
 import { useState, useEffect } from 'react';
 import { usePreferencesContext } from '../lib/PreferencesContext';
 
+// Bildschirmhöhe für die Kartengröße
 const { height } = Dimensions.get('window');
 
 export const SwipeScreen = () => {
+  // Präferenzen, ausgeblendete IDs und hideRecipe aus dem globalen Context
+  // hideRecipe wird umbenannt um Konflikt mit useSwipe's hideRecipe zu vermeiden
   const { preferences, hiddenRecipeIds, hideRecipe: hideRecipeInContext } = usePreferencesContext();
-const { recipes, loading, error, reload } = useRecipes(preferences, hiddenRecipeIds);
-const { handleSwipe, showHidePrompt, hideRecipe, dismissPrompt } = useSwipe(hideRecipeInContext);
+  
+  // Rezepte gefiltert nach Präferenzen und ausgeblendeten IDs
+  const { recipes, loading, error, reload } = useRecipes(preferences, hiddenRecipeIds);
+  
+  // Swipe Logik – bekommt hideRecipeInContext um globalen State zu aktualisieren
+  const { handleSwipe, showHidePrompt, hideRecipe, dismissPrompt } = useSwipe(hideRecipeInContext);
+  
+  // Key für den Swiper – bei Änderung wird der Swiper komplett neu erstellt
   const [swiperKey, setSwiperKey] = useState(0);
-  useEffect(() => {
-  if (swiperKey > 0) {
-    reload(true);
-  }
-}, [swiperKey]);
 
+  // Wenn swiperKey sich ändert (alle Karten geswiped) Rezepte neu laden
+  // swiperKey > 0 verhindert unnötigen Reload beim ersten Laden
+  useEffect(() => {
+    if (swiperKey > 0) {
+      reload(true); // true = kein Ladeindikator beim Reload
+    }
+  }, [swiperKey]);
+
+  // Ladeindikator beim ersten Laden
   if (loading) {
     return (
       <View style={styles.centered}>
@@ -28,6 +41,7 @@ const { handleSwipe, showHidePrompt, hideRecipe, dismissPrompt } = useSwipe(hide
     );
   }
 
+  // Fehlermeldung wenn Laden fehlgeschlagen
   if (error) {
     return (
       <View style={styles.centered}>
@@ -36,6 +50,7 @@ const { handleSwipe, showHidePrompt, hideRecipe, dismissPrompt } = useSwipe(hide
     );
   }
 
+  // Leerer Zustand wenn keine Rezepte den Filtern entsprechen
   if (recipes.length === 0) {
     return (
       <View style={styles.centered}>
@@ -47,25 +62,31 @@ const { handleSwipe, showHidePrompt, hideRecipe, dismissPrompt } = useSwipe(hide
   return (
     <View style={styles.container}>
       <Text style={styles.header}>Was kochst du heute?</Text>
+      
+      {/* key={swiperKey} zwingt React den Swiper neu zu erstellen wenn alle Karten geswiped */}
       <Swiper
-      key={swiperKey}
+        key={swiperKey}
         cards={recipes}
         renderCard={(recipe: Recipe) => (
           <View style={styles.card}>
+            {/* Platzhalter bis echte Rezeptbilder implementiert sind */}
             <View style={styles.imagePlaceholder}>
               <Text style={styles.emoji}>🍽️</Text>
             </View>
             <View style={styles.cardContent}>
               <Text style={styles.title}>{recipe.title}</Text>
               <View style={styles.tags}>
+                {/* Zubereitungszeit immer anzeigen */}
                 <View style={styles.tag}>
                   <Text style={styles.tagText}>⏱ {recipe.prep_time} Min</Text>
                 </View>
+                {/* Vegan Badge */}
                 {recipe.vegan && (
                   <View style={[styles.tag, styles.tagGreen]}>
                     <Text style={styles.tagText}>🌱 Vegan</Text>
                   </View>
                 )}
+                {/* Vegetarisch Badge – nur wenn vegetarisch aber nicht vegan */}
                 {recipe.vegetarian && !recipe.vegan && (
                   <View style={[styles.tag, styles.tagGreen]}>
                     <Text style={styles.tagText}>🥗 Vegetarisch</Text>
@@ -75,14 +96,19 @@ const { handleSwipe, showHidePrompt, hideRecipe, dismissPrompt } = useSwipe(hide
             </View>
           </View>
         )}
+        // Hinweis: Richtungen sind vertauscht wegen react-native-deck-swiper Bug
+        // onSwipedRight = User hat nach rechts geswiped = gemocht = 'left' in DB
+        // onSwipedLeft = User hat nach links geswiped = nicht gemocht = 'right' in DB
         onSwipedRight={(index) => handleSwipe(recipes[index].id, 'left')}
         onSwipedLeft={(index) => handleSwipe(recipes[index].id, 'right')}
+        // Alle Karten geswiped – swiperKey erhöhen löst useEffect aus der reload aufruft
         onSwipedAll={() => {
-  setSwiperKey(prev => prev + 1);
-}}
+          setSwiperKey(prev => prev + 1);
+        }}
         backgroundColor='transparent'
-        stackSize={3}
+        stackSize={3}  // 3 Karten gleichzeitig im Stack anzeigen
         cardIndex={0}
+        // Overlay Labels die beim Swipen erscheinen
         overlayLabels={{
           left: {
             title: '👎',
@@ -112,6 +138,8 @@ const { handleSwipe, showHidePrompt, hideRecipe, dismissPrompt } = useSwipe(hide
           },
         }}
       />
+
+      {/* Dialog zum Ausblenden nach 3x Dislike – gesteuert durch showHidePrompt State */}
       <Modal visible={showHidePrompt} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
@@ -119,9 +147,11 @@ const { handleSwipe, showHidePrompt, hideRecipe, dismissPrompt } = useSwipe(hide
             <Text style={styles.modalText}>
               Du hast dieses Rezept mehrmals abgelehnt. Möchtest du es dauerhaft ausblenden?
             </Text>
+            {/* Ja – ruft hideRecipe auf der den Context und die DB aktualisiert */}
             <TouchableOpacity style={styles.modalButton} onPress={hideRecipe}>
               <Text style={styles.modalButtonText}>Ja, ausblenden</Text>
             </TouchableOpacity>
+            {/* Nein – schließt Dialog ohne Aktion */}
             <TouchableOpacity style={styles.modalButtonSecondary} onPress={dismissPrompt}>
               <Text style={styles.modalButtonSecondaryText}>Nein, behalten</Text>
             </TouchableOpacity>
@@ -164,13 +194,13 @@ const styles = StyleSheet.create({
     color: '#888',
   },
   card: {
-    height: height * 0.65,
+    height: height * 0.65, // 65% der Bildschirmhöhe
     borderRadius: 20,
     backgroundColor: 'white',
     shadowColor: '#000',
     shadowOpacity: 0.1,
     shadowRadius: 10,
-    elevation: 5,
+    elevation: 5, // Android Schatten
     overflow: 'hidden',
   },
   imagePlaceholder: {
@@ -199,7 +229,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#f0f0f0',
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 20,
+    borderRadius: 20, // Pill Form
   },
   tagGreen: {
     backgroundColor: '#e8f5e9',
@@ -210,7 +240,7 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(0,0,0,0.5)', // Halbtransparenter Hintergrund
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,

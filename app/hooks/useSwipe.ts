@@ -1,22 +1,26 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 
+// onHideRecipe kommt aus PreferencesContext und aktualisiert den globalen State
 export const useSwipe = (onHideRecipe: (recipeId: string) => Promise<void>) => {
+  // Steuert ob der "Rezept ausblenden?" Dialog angezeigt wird
   const [showHidePrompt, setShowHidePrompt] = useState(false);
+  // ID des Rezepts für das der Dialog gerade angezeigt wird
   const [promptRecipeId, setPromptRecipeId] = useState<string | null>(null);
 
   const handleSwipe = async (recipeId: string, direction: 'left' | 'right') => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
 
-    // Swipe speichern
+    // Hinweis: 'left' = gemocht, 'right' = nicht gemocht
+    // Weil react-native-deck-swiper onSwipedRight und onSwipedLeft vertauscht hat
     await supabase.from('swipes').insert({
       user_id: user.id,
       recipe_id: recipeId,
       direction: direction,
     });
 
-    // Präferenzen aktualisieren
+    // Prüfen ob bereits ein Eintrag für dieses Rezept existiert
     const { data: existing } = await supabase
       .from('user_recipe_preferences')
       .select('*')
@@ -25,7 +29,7 @@ export const useSwipe = (onHideRecipe: (recipeId: string) => Promise<void>) => {
       .single();
 
     if (direction === 'left') {
-      // Like – consecutive_dislikes zurücksetzen
+      // Gemocht – consecutive_dislikes zurücksetzen falls vorhanden
       if (existing) {
         await supabase
           .from('user_recipe_preferences')
@@ -34,7 +38,7 @@ export const useSwipe = (onHideRecipe: (recipeId: string) => Promise<void>) => {
           .eq('recipe_id', recipeId);
       }
     } else {
-      // Dislike – Zähler erhöhen
+      // Nicht gemocht – Zähler erhöhen
       if (existing) {
         const newConsecutive = existing.consecutive_dislikes + 1;
         const newTotal = existing.dislike_count + 1;
@@ -42,20 +46,20 @@ export const useSwipe = (onHideRecipe: (recipeId: string) => Promise<void>) => {
         await supabase
           .from('user_recipe_preferences')
           .update({
-            dislike_count: newTotal,
-            consecutive_dislikes: newConsecutive,
+            dislike_count: newTotal,           // Gesamt-Dislikes
+            consecutive_dislikes: newConsecutive, // Aufeinanderfolgende Dislikes
             updated_at: new Date(),
           })
           .eq('user_id', user.id)
           .eq('recipe_id', recipeId);
 
-        // Nach 3x in Folge – Frage anzeigen
+        // Nach 3 aufeinanderfolgenden Dislikes – Ausblenden Dialog anzeigen
         if (newConsecutive >= 3) {
           setPromptRecipeId(recipeId);
           setShowHidePrompt(true);
         }
       } else {
-        // Erster Dislike – neuen Eintrag erstellen
+        // Erster Dislike für dieses Rezept – neuen Eintrag erstellen
         await supabase.from('user_recipe_preferences').insert({
           user_id: user.id,
           recipe_id: recipeId,
@@ -66,13 +70,16 @@ export const useSwipe = (onHideRecipe: (recipeId: string) => Promise<void>) => {
     }
   };
 
+  // Rezept dauerhaft ausblenden – ruft onHideRecipe aus PreferencesContext auf
+  // damit der globale State sofort aktualisiert wird
   const hideRecipe = async () => {
-  if (!promptRecipeId) return;
-  await onHideRecipe(promptRecipeId);
-  setShowHidePrompt(false);
-  setPromptRecipeId(null);
-};
+    if (!promptRecipeId) return;
+    await onHideRecipe(promptRecipeId);
+    setShowHidePrompt(false);
+    setPromptRecipeId(null);
+  };
 
+  // Dialog schließen ohne das Rezept auszublenden
   const dismissPrompt = () => {
     setShowHidePrompt(false);
     setPromptRecipeId(null);

@@ -9,9 +9,14 @@ import { useState, useEffect } from 'react';
 import { supabase } from './app/lib/supabase';
 import { PreferencesProvider } from './app/lib/PreferencesContext';
 
+// Tab Navigator für die drei Haupt-Screens nach dem Login
 const Tab = createBottomTabNavigator();
+
+// Stack Navigator für die Login/App Trennung
 const Stack = createNativeStackNavigator();
 
+// Separate Komponente für die Tab Navigation
+// Wird als einzelner Screen im Stack Navigator registriert
 const TabNavigator = () => {
   return (
     <Tab.Navigator>
@@ -23,21 +28,31 @@ const TabNavigator = () => {
 };
 
 export default function App() {
+  // Steuert ob Login Screen oder Tab Navigation angezeigt wird
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+
   useEffect(() => {
+    // Beim Start prüfen ob noch eine aktive Session vorhanden ist
+    // Ermöglicht automatisches Einloggen nach App-Neustart
     supabase.auth.getSession().then(({ data: { session } }) => {
       setIsLoggedIn(session !== null);
     });
 
+    // Auf Auth Änderungen hören – Login, Logout, Token Refresh
+    // Wird aufgerufen wenn sich der Auth State ändert
     supabase.auth.onAuthStateChange((_event, session) => {
       setIsLoggedIn(session !== null);
     });
-  }, []);
+  }, []); // Leeres Array = nur einmal beim App Start ausführen
 
   return (
+    // PreferencesProvider wrapping die gesamte App
+    // Macht Präferenzen und ausgeblendete Rezepte global verfügbar
     <PreferencesProvider>
       <NavigationContainer>
+        {/* headerShown: false versteckt den Standard Navigation Header */}
         <Stack.Navigator screenOptions={{ headerShown: false }}>
+          {/* Conditional Rendering – zeigt Login oder Tabs je nach Auth Status */}
           {isLoggedIn ? (
             <Stack.Screen name="Main" component={TabNavigator} />
           ) : (

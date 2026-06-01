@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, ReactNode } from 'react
 import { supabase } from './supabase';
 import { Preferences } from '../hooks/usePreferences';
 
+// Standardwerte wenn noch keine Präferenzen gespeichert sind
 const DEFAULT_PREFERENCES: Preferences = {
   vegan: false,
   vegetarian: false,
@@ -19,15 +20,18 @@ const DEFAULT_PREFERENCES: Preferences = {
   max_prep_time: 60,
 };
 
+// TypeScript Interface – definiert was der Context nach außen anbietet
 interface PreferencesContextType {
   preferences: Preferences;
   savePreferences: (newPreferences: Preferences) => Promise<void>;
   loading: boolean;
-  hiddenRecipeIds: string[];
+  hiddenRecipeIds: string[];          // IDs aller ausgeblendeten Rezepte
   unhideRecipe: (recipeId: string) => Promise<void>;
   hideRecipe: (recipeId: string) => Promise<void>;
 }
 
+// Context erstellen mit Standardwerten als Fallback
+// Diese Werte werden genutzt wenn kein Provider vorhanden ist
 const PreferencesContext = createContext<PreferencesContextType>({
   preferences: DEFAULT_PREFERENCES,
   savePreferences: async () => {},
@@ -37,18 +41,23 @@ const PreferencesContext = createContext<PreferencesContextType>({
   hideRecipe: async () => {},
 });
 
+// Provider – wrapping die gesamte App in App.tsx
+// Alle Kind-Komponenten haben Zugriff auf diesen Context
 export const PreferencesProvider = ({ children }: { children: ReactNode }) => {
   const [preferences, setPreferences] = useState<Preferences>(DEFAULT_PREFERENCES);
   const [loading, setLoading] = useState(true);
+  // Liste der ausgeblendeten Rezept IDs – wird global geteilt
   const [hiddenRecipeIds, setHiddenRecipeIds] = useState<string[]>([]);
 
+  // Einmalig beim Start laden – Präferenzen und ausgeblendete Rezepte
   useEffect(() => {
     const loadData = async () => {
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return;
 
-        // Präferenzen laden
+        // Benutzer Präferenzen laden
+        // maybeSingle() gibt null zurück wenn kein Eintrag existiert
         const { data: prefsData } = await supabase
           .from('user_preferences')
           .select('*')
@@ -57,7 +66,7 @@ export const PreferencesProvider = ({ children }: { children: ReactNode }) => {
 
         if (prefsData) setPreferences(prefsData);
 
-        // Ausgeblendete Rezepte laden
+        // IDs aller ausgeblendeten Rezepte laden
         const { data: hiddenData } = await supabase
           .from('user_recipe_preferences')
           .select('recipe_id')
@@ -73,8 +82,10 @@ export const PreferencesProvider = ({ children }: { children: ReactNode }) => {
     };
 
     loadData();
-  }, []);
+  }, []); // Leeres Array = nur einmal beim ersten Laden ausführen
 
+  // Präferenzen speichern und globalen State aktualisieren
+  // upsert = insert wenn nicht vorhanden, update wenn vorhanden
   const savePreferences = async (newPreferences: Preferences) => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -86,7 +97,7 @@ export const PreferencesProvider = ({ children }: { children: ReactNode }) => {
           user_id: user.id,
           ...newPreferences,
           updated_at: new Date(),
-        }, { onConflict: 'user_id' });
+        }, { onConflict: 'user_id' }); // Bei doppeltem user_id updaten
 
       setPreferences(newPreferences);
     } catch (err) {
@@ -94,6 +105,8 @@ export const PreferencesProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  // Rezept wieder einblenden – entfernt es aus hiddenRecipeIds
+  // consecutive_dislikes wird zurückgesetzt damit es erneut ausgeblendet werden kann
   const unhideRecipe = async (recipeId: string) => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -105,34 +118,41 @@ export const PreferencesProvider = ({ children }: { children: ReactNode }) => {
         .eq('user_id', user.id)
         .eq('recipe_id', recipeId);
 
+      // Rezept ID aus der lokalen Liste entfernen
       setHiddenRecipeIds(prev => prev.filter(id => id !== recipeId));
     } catch (err) {
       console.error(err);
     }
   };
 
+  // Rezept dauerhaft ausblenden – fügt es zu hiddenRecipeIds hinzu
+  // Wird von useSwipe aufgerufen wenn User "Ja, ausblenden" bestätigt
   const hideRecipe = async (recipeId: string) => {
-  try {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
 
-    await supabase
-      .from('user_recipe_preferences')
-      .update({ hidden: true, updated_at: new Date() })
-      .eq('user_id', user.id)
-      .eq('recipe_id', recipeId);
+      await supabase
+        .from('user_recipe_preferences')
+        .update({ hidden: true, updated_at: new Date() })
+        .eq('user_id', user.id)
+        .eq('recipe_id', recipeId);
 
-    setHiddenRecipeIds(prev => [...prev, recipeId]);
-  } catch (err) {
-    console.error(err);
-  }
-};
+      // Rezept ID zur lokalen Liste hinzufügen
+      setHiddenRecipeIds(prev => [...prev, recipeId]);
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   return (
+    // Alle Werte und Funktionen für Kind-Komponenten bereitstellen
     <PreferencesContext.Provider value={{ preferences, savePreferences, loading, hiddenRecipeIds, unhideRecipe, hideRecipe }}>
       {children}
     </PreferencesContext.Provider>
   );
 };
 
+// Custom Hook – vereinfacht den Zugriff auf den Context
+// Nutzung: const { preferences } = usePreferencesContext();
 export const usePreferencesContext = () => useContext(PreferencesContext);

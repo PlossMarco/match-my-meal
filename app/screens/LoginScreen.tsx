@@ -2,12 +2,19 @@ import { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import { supabase } from '../lib/supabase';
 
+// navigation Prop wird von React Navigation automatisch übergeben
+// 'any' Typ hier akzeptabel da wir navigation.navigate nicht mehr nutzen
+// Weiterleitung nach Login passiert automatisch über isLoggedIn State in App.tsx
 const LoginScreen = ({ navigation }: any) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  // Steuert ob Login oder Registrierung angezeigt wird
   const [isRegistering, setIsRegistering] = useState(false);
+  // Fehlermeldung von Supabase – null wenn kein Fehler
   const [error, setError] = useState<string | null>(null);
 
+  // Einloggen mit Email und Passwort
+  // Bei Erfolg wird App.tsx durch onAuthStateChange automatisch weitergeleitet
   const handleLogin = async () => {
     const { error } = await supabase.auth.signInWithPassword({
       email,
@@ -15,12 +22,14 @@ const LoginScreen = ({ navigation }: any) => {
     });
 
     if (error) {
-      setError(error.message);
+      setError(error.message); // Fehlermeldung anzeigen
     } else {
-      setError(null);
+      setError(null); // Fehlermeldung zurücksetzen
     }
   };
 
+  // Neuen Account erstellen
+  // Bei Erfolg wird App.tsx durch onAuthStateChange automatisch weitergeleitet
   const handleRegister = async () => {
     const { error } = await supabase.auth.signUp({
       email,
@@ -36,9 +45,12 @@ const LoginScreen = ({ navigation }: any) => {
 
   return (
     <View style={styles.container}>
+      {/* Titel wechselt je nach Modus */}
       <Text style={styles.title}>
         {isRegistering ? 'Registrieren' : 'Willkommen'}
       </Text>
+
+      {/* Email Eingabe – keine Großschreibung, Email Tastatur */}
       <TextInput
         style={styles.input}
         placeholder="Email"
@@ -47,6 +59,8 @@ const LoginScreen = ({ navigation }: any) => {
         keyboardType="email-address"
         autoCapitalize="none"
       />
+
+      {/* Passwort Eingabe – versteckt durch secureTextEntry */}
       <TextInput
         style={styles.input}
         placeholder="Passwort"
@@ -54,9 +68,13 @@ const LoginScreen = ({ navigation }: any) => {
         onChangeText={setPassword}
         secureTextEntry
       />
+
+      {/* Fehlermeldung – nur sichtbar wenn error nicht null */}
       {error && (
         <Text style={styles.errorText}>{error}</Text>
       )}
+
+      {/* Haupt Button – ruft je nach Modus handleLogin oder handleRegister auf */}
       <TouchableOpacity
         style={styles.button}
         onPress={isRegistering ? handleRegister : handleLogin}
@@ -65,6 +83,8 @@ const LoginScreen = ({ navigation }: any) => {
           {isRegistering ? 'Registrieren' : 'Einloggen'}
         </Text>
       </TouchableOpacity>
+
+      {/* Wechsel Button – togglet zwischen Login und Registrierung */}
       <TouchableOpacity
         style={styles.switchButton}
         onPress={() => setIsRegistering(!isRegistering)}
@@ -81,7 +101,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     padding: 24,
-    justifyContent: 'center',
+    justifyContent: 'center', // Vertikal zentriert
   },
   title: {
     fontSize: 28,
@@ -97,7 +117,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   errorText: {
-    color: '#e24b4a',
+    color: '#e24b4a', // Rot für Fehler
     fontSize: 14,
     marginBottom: 16,
   },

@@ -3,31 +3,41 @@ import { supabase } from '../lib/supabase';
 import { Recipe } from '../types';
 import { Preferences } from './usePreferences';
 
-export const useRecipes = (preferences?: Preferences, hiddenRecipeIds: string[] = []) => {
+export const useRecipes = (
+  preferences?: Preferences,    // Optionale Filtereinstellungen des Users
+  hiddenRecipeIds: string[] = [] // IDs der ausgeblendeten Rezepte, Standard: leeres Array
+) => {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const loadRecipes = async (isReload = false) => {
     try {
+      // Bei Reload kein Ladeindikator anzeigen damit der Screen nicht flackert
       if (!isReload) setLoading(true);
 
       const hiddenIds = hiddenRecipeIds;
 
+      // Basisabfrage – neueste Rezepte zuerst
       let query = supabase
         .from('recipes')
         .select('*')
         .order('created_at', { ascending: false });
 
+      // Ausgeblendete Rezepte aus den Ergebnissen ausschließen
       if (hiddenIds.length > 0) {
         query = query.not('id', 'in', `(${hiddenIds.join(',')})`);
       }
 
+      // Präferenzfilter anwenden – nur aktive Filter werden berücksichtigt
+      // TODO: pescetarian, low_carb, keto, fructose_free, histamine_free,
+      // diabetes_friendly, halal, kosher noch in der DB als Felder ergänzen
       if (preferences) {
         if (preferences.vegan) query = query.eq('vegan', true);
         if (preferences.vegetarian) query = query.eq('vegetarian', true);
         if (preferences.gluten_free) query = query.eq('gluten_free', true);
         if (preferences.lactose_free) query = query.eq('lactose_free', true);
+        // max_prep_time: lte = less than or equal = kleiner oder gleich
         if (preferences.max_prep_time) query = query.lte('prep_time', preferences.max_prep_time);
       }
 
@@ -38,10 +48,14 @@ export const useRecipes = (preferences?: Preferences, hiddenRecipeIds: string[] 
       setError('Rezepte konnten nicht geladen werden');
       console.error(err);
     } finally {
+      // Bei Reload Loading State nicht zurücksetzen
       if (!isReload) setLoading(false);
     }
   };
 
+  // Rezepte neu laden wenn sich Präferenzen oder ausgeblendete Rezepte ändern
+  // Jede Präferenz einzeln als Dependency damit React Änderungen erkennt
+  // (Objekte direkt als Dependency würden immer als "neu" gelten)
   useEffect(() => {
     loadRecipes();
   }, [
@@ -58,8 +72,9 @@ export const useRecipes = (preferences?: Preferences, hiddenRecipeIds: string[] 
     preferences?.halal,
     preferences?.kosher,
     preferences?.max_prep_time,
-    hiddenRecipeIds.length,
+    hiddenRecipeIds.length, // Länge statt Array direkt – Array wäre immer "neu"
   ]);
 
+  // reload wird im SwipeScreen aufgerufen wenn alle Karten geswiped wurden
   return { recipes, loading, error, reload: loadRecipes };
 };

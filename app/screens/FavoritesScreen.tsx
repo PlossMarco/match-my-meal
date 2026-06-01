@@ -3,8 +3,10 @@ import { useFavorites } from '../hooks/useFavorites';
 import { Recipe } from '../types';
 
 export const FavoritesScreen = () => {
+  // Favoriten, Ladezustand und Fehler aus dem Hook holen
   const { favorites, loading, error } = useFavorites();
 
+  // Ladeindikator während Favoriten geladen werden
   if (loading) {
     return (
       <View style={styles.centered}>
@@ -13,6 +15,7 @@ export const FavoritesScreen = () => {
     );
   }
 
+  // Fehlermeldung wenn Laden fehlgeschlagen
   if (error) {
     return (
       <View style={styles.centered}>
@@ -21,6 +24,7 @@ export const FavoritesScreen = () => {
     );
   }
 
+  // Leerer Zustand wenn noch keine Rezepte geliked wurden
   if (favorites.length === 0) {
     return (
       <View style={styles.centered}>
@@ -33,22 +37,28 @@ export const FavoritesScreen = () => {
   return (
     <View style={styles.container}>
       <Text style={styles.header}>Meine Favoriten</Text>
+      
+      {/* FlatList ist performanter als ScrollView bei langen Listen
+          da nur sichtbare Elemente gerendert werden */}
       <FlatList
         data={favorites}
-        keyExtractor={(item: Recipe) => item.id}
+        keyExtractor={(item: Recipe) => item.id} // Eindeutiger Key für React
         renderItem={({ item }) => (
           <View style={styles.card}>
             <View style={styles.cardContent}>
               <Text style={styles.title}>{item.title}</Text>
               <View style={styles.tags}>
+                {/* Zubereitungszeit immer anzeigen */}
                 <View style={styles.tag}>
                   <Text style={styles.tagText}>⏱ {item.prep_time} Min</Text>
                 </View>
+                {/* Vegan Badge – nur wenn Rezept vegan ist */}
                 {item.vegan && (
                   <View style={[styles.tag, styles.tagGreen]}>
                     <Text style={styles.tagText}>🌱 Vegan</Text>
                   </View>
                 )}
+                {/* Vegetarisch Badge – nur wenn vegetarisch aber nicht vegan */}
                 {item.vegetarian && !item.vegan && (
                   <View style={[styles.tag, styles.tagGreen]}>
                     <Text style={styles.tagText}>🥗 Vegetarisch</Text>
@@ -105,7 +115,7 @@ const styles = StyleSheet.create({
     shadowColor: '#000',
     shadowOpacity: 0.05,
     shadowRadius: 8,
-    elevation: 2,
+    elevation: 2, // Android Schatten
   },
   cardContent: {
     padding: 16,
@@ -117,17 +127,17 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   tags: {
-    flexDirection: 'row',
+    flexDirection: 'row', // Tags nebeneinander
     gap: 8,
   },
   tag: {
     backgroundColor: '#f0f0f0',
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 20,
+    borderRadius: 20, // Pill Form
   },
   tagGreen: {
-    backgroundColor: '#e8f5e9',
+    backgroundColor: '#e8f5e9', // Grüner Hintergrund für vegan/vegetarisch
   },
   tagText: {
     fontSize: 12,
