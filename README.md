@@ -1,0 +1,138 @@
+# 🍽️ Rezept App
+
+Eine mobile Rezept-App mit Tinder-artigem Swipe-Mechanismus für Android (iOS in Planung).
+
+## Idee
+
+Statt endlos durch Rezeptlisten zu scrollen, swipet der User durch Rezeptkarten – nach rechts für "interessiert mich", nach links für "nicht heute". Die App lernt mit der Zeit was dem User gefällt und blendet ungewollte Rezepte automatisch aus.
+
+---
+
+## Tech Stack
+
+| Bereich | Technologie |
+|---|---|
+| Framework | React Native mit Expo (SDK 54) |
+| Sprache | TypeScript |
+| Backend & Datenbank | Supabase (PostgreSQL) |
+| Authentifizierung | Supabase Auth |
+| Navigation | React Navigation |
+| Swipe Mechanismus | react-native-deck-swiper |
+
+---
+
+## Voraussetzungen
+
+- Node.js (LTS Version)
+- Expo CLI (`npm install -g expo-cli`)
+- Expo Go App auf dem Handy
+- Supabase Account
+
+---
+
+## Setup
+
+### 1. Repository klonen
+
+```bash
+git clone https://github.com/DEIN-USERNAME/rezept-app.git
+cd rezept-app
+```
+
+### 2. Dependencies installieren
+
+```bash
+npm install
+```
+
+### 3. Supabase einrichten
+
+1. Neues Projekt auf [supabase.com](https://supabase.com) erstellen
+2. SQL aus `database/schema.sql` ausführen (noch zu erstellen)
+3. Datei `app/lib/supabase.ts` anpassen:
+
+```typescript
+const supabaseUrl = 'DEINE_PROJECT_URL';
+const supabaseKey = 'DEIN_PUBLISHABLE_KEY';
+```
+
+### 4. App starten
+
+```bash
+npx expo start
+```
+
+QR Code mit Expo Go scannen.
+
+---
+
+## Ordnerstruktur
+
+rezept-app/
+├── app/
+│   ├── screens/
+│   │   ├── SwipeScreen.tsx       # Haupt-Screen mit Swipe Mechanismus
+│   │   ├── FavoritesScreen.tsx   # Gemochte Rezepte
+│   │   ├── ProfileScreen.tsx     # Präferenzen und Einstellungen
+│   │   └── LoginScreen.tsx       # Login und Registrierung
+│   │
+│   ├── hooks/
+│   │   ├── useRecipes.ts         # Rezepte laden mit Filtern
+│   │   ├── useSwipe.ts           # Swipe Logik
+│   │   ├── useFavorites.ts       # Favoriten laden
+│   │   ├── useHiddenRecipes.ts   # Ausgeblendete Rezepte
+│   │   ├── usePreferences.ts     # Präferenzen Interface
+│   │   └── usePreferences.ts     # Präferenzen Hook
+│   │
+│   ├── lib/
+│   │   ├── supabase.ts           # Supabase Client
+│   │   └── PreferencesContext.tsx # Globaler State für Präferenzen
+│   │
+│   └── types/
+│       └── index.ts              # TypeScript Interfaces
+│
+└── App.tsx                       # Navigation und Auth Setup
+
+---
+
+## Datenbankstruktur
+
+| Tabelle | Beschreibung |
+|---|---|
+| `recipes` | Alle Rezepte |
+| `ingredients` | Zutaten pro Rezept |
+| `ingredient_alternatives` | Vegane/alternative Zutaten |
+| `swipes` | Swipe Historie pro User |
+| `user_preferences` | Ernährungspräferenzen |
+| `user_recipe_preferences` | Ausblenden und Dislike Zähler |
+
+---
+
+## Implementierte Features
+
+- ✅ Login & Registrierung
+- ✅ Tinder-artiger Swipe Mechanismus
+- ✅ Favoriten Screen
+- ✅ Präferenzen Filter (vegan, vegetarisch, glutenfrei etc.)
+- ✅ Zubereitungszeit Filter
+- ✅ Rezepte ausblenden nach 3x Dislike
+- ✅ Ausgeblendete Rezepte wieder einblenden
+- ✅ Globaler State mit React Context
+
+## Geplante Features
+
+- 🔲 Echte Rezeptbilder
+- 🔲 Zutaten und vegane Alternativen
+- 🔲 "Aber vegan" Logik – nicht-vegane Rezepte automatisch anpassen
+- 🔲 Gruppen Funktion – gemeinsam swipen
+- 🔲 User Rezepte hochladen
+- 🔲 Ranking System
+- 🔲 Portionsgröße direkt am Rezept anpassen
+- 🔲 iOS Support
+
+---
+
+## Hinweise
+
+- In der Datenbank bedeutet `direction = 'left'` gemocht und `direction = 'right'` nicht gemocht – wegen einem Bug in react-native-deck-swiper sind die Richtungen vertauscht
+- Präferenzen wie pescetarisch, low carb, keto etc. sind in der DB vorhanden aber noch nicht als aktive Filter implementiert
