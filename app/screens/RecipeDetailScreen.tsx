@@ -1,6 +1,7 @@
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { useNavigation } from '@react-navigation/native';
 
 export const RecipeDetailScreen = ({ route }: any) => {
   // Rezept ID wird beim Navigieren übergeben
@@ -9,6 +10,9 @@ export const RecipeDetailScreen = ({ route }: any) => {
   const [ingredients, setIngredients] = useState<any[]>([]);
   const [utensils, setUtensils] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  
+  // Navigation Hook für Zurück Button
+  const navigation = useNavigation();
 
   useEffect(() => {
     const loadRecipeDetails = async () => {
@@ -65,9 +69,19 @@ export const RecipeDetailScreen = ({ route }: any) => {
 
   return (
     <ScrollView style={styles.container}>
-      {/* Bild Platzhalter – später durch echtes Bild ersetzen */}
-      <View style={styles.imagePlaceholder}>
-        <Text style={styles.emoji}>🍽️</Text>
+      {/* Bild Bereich mit Zurück Button darüber */}
+      <View>
+        {/* Bild Platzhalter – später durch echtes Bild ersetzen */}
+        <View style={styles.imagePlaceholder}>
+          <Text style={styles.emoji}>🍽️</Text>
+        </View>
+        {/* Zurück Button – absolut positioniert über dem Bild */}
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => navigation.goBack()}
+        >
+          <Text style={styles.backButtonText}>←</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.content}>
@@ -80,7 +94,7 @@ export const RecipeDetailScreen = ({ route }: any) => {
           <Text style={styles.description}>{recipe.description}</Text>
         )}
 
-        {/* Zutaten */}
+        {/* Zutaten – nur anzeigen wenn vorhanden */}
         {ingredients.length > 0 && (
           <>
             <Text style={styles.sectionTitle}>Zutaten</Text>
@@ -97,7 +111,7 @@ export const RecipeDetailScreen = ({ route }: any) => {
           </>
         )}
 
-        {/* Utensilien */}
+        {/* Utensilien – nur anzeigen wenn vorhanden */}
         {utensils.length > 0 && (
           <>
             <Text style={styles.sectionTitle}>Utensilien</Text>
@@ -132,6 +146,27 @@ const styles = StyleSheet.create({
   },
   emoji: {
     fontSize: 80,
+  },
+  // Absolut positioniert über dem Bild
+  backButton: {
+    position: 'absolute',
+    top: 50,
+    left: 16,
+    backgroundColor: 'white',
+    borderRadius: 20,
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 3,
+    zIndex: 10,
+  },
+  backButtonText: {
+    fontSize: 20,
+    color: '#333',
   },
   content: {
     padding: 20,
