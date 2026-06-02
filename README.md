@@ -121,14 +121,31 @@ rezept-app/
 
 ## Geplante Features
 
+### App Features
 - 🔲 Echte Rezeptbilder
 - 🔲 Zutaten und vegane Alternativen
 - 🔲 "Aber vegan" Logik – nicht-vegane Rezepte automatisch anpassen
-- 🔲 Gruppen Funktion – gemeinsam swipen
-- 🔲 User Rezepte hochladen
-- 🔲 Ranking System
 - 🔲 Portionsgröße direkt am Rezept anpassen
-- 🔲 iOS Support
+
+### User Rezepte
+- 🔲 Rezepte hochladen
+- 🔲 Rezepte bearbeiten mit Versionsverlauf (max. 2 Versionen gleichzeitig)
+- 🔲 Rezepte löschen
+- 🔲 Score System: Like % (40%) + Rating (35%) + Ranking (25%)
+- 🔲 Optische Unterscheidung von App Rezepten
+
+### Gruppen Feature
+- 🔲 Temporäre Gruppen (Party, Urlaub) – frisch swipen oder aus Favoriten
+- 🔲 Dauerhafte Gruppen – "Was essen wir heute?" Screen
+- 🔲 Geteilte ausgeblendete Rezepte pro User (gilt global für alle Screens)
+- 🔲 Toggle: gefiltert (ausgeblendete versteckt) oder alle Rezepte anzeigen
+- 🔲 Algorithmus: von Gruppe gelikte Rezepte häufiger anzeigen
+- 🔲 Rezept des Tages basierend auf Gruppenvorlieben
+- 🔲 Reset durch Entfernen und Wiederhinzufügen
+
+### Monetarisierung
+- 🔲 Freemium Modell
+- 🔲 App Store Einreichung (Google Play zuerst, Apple später)
 
 ---
 
