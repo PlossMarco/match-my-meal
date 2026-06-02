@@ -39,3 +39,8 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Umgebungsvariablen 
+.env
+.env.local
+.env.production
