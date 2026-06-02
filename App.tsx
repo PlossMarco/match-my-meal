@@ -8,6 +8,7 @@ import LoginScreen from './app/screens/LoginScreen';
 import { useState, useEffect } from 'react';
 import { supabase } from './app/lib/supabase';
 import { PreferencesProvider } from './app/lib/PreferencesContext';
+import { RecipeDetailScreen } from './app/screens/RecipeDetailScreen';
 
 // Tab Navigator für die drei Haupt-Screens nach dem Login
 const Tab = createBottomTabNavigator();
@@ -52,13 +53,15 @@ export default function App() {
       <NavigationContainer>
         {/* headerShown: false versteckt den Standard Navigation Header */}
         <Stack.Navigator screenOptions={{ headerShown: false }}>
-          {/* Conditional Rendering – zeigt Login oder Tabs je nach Auth Status */}
-          {isLoggedIn ? (
-            <Stack.Screen name="Main" component={TabNavigator} />
-          ) : (
-            <Stack.Screen name="Login" component={LoginScreen} />
-          )}
-        </Stack.Navigator>
+  {isLoggedIn ? (
+    <>
+      <Stack.Screen name="Main" component={TabNavigator} />
+      <Stack.Screen name="RecipeDetail" component={RecipeDetailScreen} />
+    </>
+  ) : (
+    <Stack.Screen name="Login" component={LoginScreen} />
+  )}
+</Stack.Navigator>
       </NavigationContainer>
     </PreferencesProvider>
   );

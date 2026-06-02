@@ -5,6 +5,7 @@ import { Recipe } from '../types';
 import { useSwipe } from '../hooks/useSwipe';
 import { useState, useEffect } from 'react';
 import { usePreferencesContext } from '../lib/PreferencesContext';
+import { useNavigation } from '@react-navigation/native';
 
 // Bildschirmhöhe für die Kartengröße
 const { height } = Dimensions.get('window');
@@ -22,6 +23,9 @@ export const SwipeScreen = () => {
   
   // Key für den Swiper – bei Änderung wird der Swiper komplett neu erstellt
   const [swiperKey, setSwiperKey] = useState(0);
+
+  // Navigation Hook – für Weiterleitung zum Detail Screen
+  const navigation = useNavigation<any>();
 
   // Wenn swiperKey sich ändert (alle Karten geswiped) Rezepte neu laden
   // swiperKey > 0 verhindert unnötigen Reload beim ersten Laden
@@ -68,7 +72,12 @@ export const SwipeScreen = () => {
         key={swiperKey}
         cards={recipes}
         renderCard={(recipe: Recipe) => (
-          <View style={styles.card}>
+          // TouchableOpacity macht die Karte antippbar – öffnet Detail Screen
+          <TouchableOpacity
+            style={styles.card}
+            onPress={() => navigation.navigate('RecipeDetail', { recipeId: recipe.id })}
+            activeOpacity={0.95} // Minimaler Opacity Effekt beim Tippen
+          >
             {/* Platzhalter bis echte Rezeptbilder implementiert sind */}
             <View style={styles.imagePlaceholder}>
               <Text style={styles.emoji}>🍽️</Text>
@@ -94,7 +103,7 @@ export const SwipeScreen = () => {
                 )}
               </View>
             </View>
-          </View>
+          </TouchableOpacity>
         )}
         // Hinweis: Richtungen sind vertauscht wegen react-native-deck-swiper Bug
         // onSwipedRight = User hat nach rechts geswiped = gemocht = 'left' in DB
