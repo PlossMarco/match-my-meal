@@ -30,13 +30,19 @@ export const useRecipes = (
       }
 
       // Präferenzfilter anwenden – nur aktive Filter werden berücksichtigt
-      // TODO: pescetarian, low_carb, keto, fructose_free, histamine_free,
-      // diabetes_friendly, halal, kosher noch in der DB als Felder ergänzen
       if (preferences) {
         if (preferences.vegan) query = query.eq('vegan', true);
         if (preferences.vegetarian) query = query.eq('vegetarian', true);
+        if (preferences.pescetarian) query = query.eq('pescetarian', true);
+        if (preferences.low_carb) query = query.eq('low_carb', true);
+        if (preferences.keto) query = query.eq('keto', true);   
         if (preferences.gluten_free) query = query.eq('gluten_free', true);
         if (preferences.lactose_free) query = query.eq('lactose_free', true);
+        if (preferences.fructose_free) query = query.eq('fructose_free', true);
+        if (preferences.histamine_free) query = query.eq('histamine_free', true);
+        if (preferences.diabetes_friendly) query = query.eq('diabetes_friendly', true);
+        if (preferences.halal) query = query.eq('halal', true);
+        if (preferences.kosher) query = query.eq('kosher', true);
         // max_prep_time: lte = less than or equal = kleiner oder gleich
         if (preferences.max_prep_time) query = query.lte('prep_time', preferences.max_prep_time);
       }
