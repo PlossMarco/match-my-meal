@@ -9,6 +9,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from './app/lib/supabase';
 import { PreferencesProvider } from './app/lib/PreferencesContext';
 import { RecipeDetailScreen } from './app/screens/RecipeDetailScreen';
+import { CreateRecipeScreen } from './app/screens/CreateRecipeScreen';
 
 // Tab Navigator für die drei Haupt-Screens nach dem Login
 const Tab = createBottomTabNavigator();
@@ -23,6 +24,7 @@ const TabNavigator = () => {
     <Tab.Navigator>
       <Tab.Screen name="Entdecken" component={SwipeScreen} />
       <Tab.Screen name="Favoriten" component={FavoritesScreen} />
+      <Tab.Screen name="Erstellen" component={CreateRecipeScreen} />
       <Tab.Screen name="Profil" component={ProfileScreen} />
     </Tab.Navigator>
   );
@@ -57,6 +59,7 @@ export default function App() {
     <>
       <Stack.Screen name="Main" component={TabNavigator} />
       <Stack.Screen name="RecipeDetail" component={RecipeDetailScreen} />
+      <Stack.Screen name="CreateRecipe" component={CreateRecipeScreen} />
     </>
   ) : (
     <Stack.Screen name="Login" component={LoginScreen} />
