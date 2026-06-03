@@ -1,8 +1,8 @@
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity } from 'react-native';
-import { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { Recipe } from '../types';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
+
 
 export const MyRecipesScreen = () => {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
@@ -38,20 +38,33 @@ export const MyRecipesScreen = () => {
     }
   };
 
-  const deleteRecipe = async (recipeId: string) => {
-    try {
-      const { error } = await supabase
-        .from('recipes')
-        .delete()
-        .eq('id', recipeId);
+  const deleteRecipe = async (recipeId: string, title: string) => {
+  // Bestätigung abfragen bevor gelöscht wird
+  Alert.alert(
+    'Rezept löschen',
+    `Möchtest du "${title}" wirklich löschen? Das kann nicht rückgängig gemacht werden.`,
+    [
+      { text: 'Abbrechen', style: 'cancel' },
+      {
+        text: 'Löschen',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            const { error } = await supabase
+              .from('recipes')
+              .delete()
+              .eq('id', recipeId);
 
-      if (error) throw error;
-      // Rezept aus der lokalen Liste entfernen
-      setRecipes(prev => prev.filter(r => r.id !== recipeId));
-    } catch (err) {
-      console.error(err);
-    }
-  };
+            if (error) throw error;
+            setRecipes(prev => prev.filter(r => r.id !== recipeId));
+          } catch (err) {
+            console.error(err);
+          }
+        },
+      },
+    ]
+  );
+};
 
   if (loading) {
     return (
@@ -96,7 +109,7 @@ export const MyRecipesScreen = () => {
               {/* Löschen Button */}
               <TouchableOpacity
                 style={styles.deleteButton}
-                onPress={() => deleteRecipe(item.id)}
+                onPress={() => deleteRecipe(item.id, item.title)}
               >
                 <Text style={styles.deleteButtonText}>Löschen</Text>
               </TouchableOpacity>
