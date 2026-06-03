@@ -153,3 +153,26 @@ rezept-app/
 
 - In der Datenbank bedeutet `direction = 'left'` gemocht und `direction = 'right'` nicht gemocht – wegen einem Bug in react-native-deck-swiper sind die Richtungen vertauscht
 - Präferenzen wie pescetarisch, low carb, keto etc. sind in der DB vorhanden aber noch nicht als aktive Filter implementiert
+## Offene redaktionelle Aufgaben
+
+### Zutaten Datenbank – von Partnerin zu prüfen und zu befüllen
+Die `ingredient_suggestions` Tabelle hat folgende Flags die korrekt gesetzt werden müssen:
+
+| Flag | Beschreibung |
+|---|---|
+| `is_vegan` | Zutat ist vegan |
+| `is_gluten_free` | Zutat ist glutenfrei |
+| `is_lactose_free` | Zutat ist laktosefrei |
+| `is_pescetarian` | Zutat ist für Pescetarier geeignet |
+| `is_halal` | Zutat ist halal |
+| `is_kosher` | Zutat ist koscher |
+| `is_diabetes_friendly` | Zutat ist diabetesgerecht |
+| `is_histamine_free` | Zutat ist histaminarm |
+| `is_fructose_free` | Zutat ist fruktosearm |
+| `is_low_carb` | Zutat ist low carb |
+| `is_keto` | Zutat ist keto geeignet |
+| `vegan_check_required` | Zutat ist manchmal nicht vegan – Warnung anzeigen |
+| `gluten_check_required` | Zutat enthält manchmal Gluten – Warnung anzeigen |
+| `lactose_check_required` | Zutat enthält manchmal Laktose – Warnung anzeigen |
+
+**Wichtig:** Diese Werte sind aktuell noch nicht korrekt gesetzt und müssen von der Partnerin geprüft und eingetragen werden bevor die automatische Rezept-Flag Berechnung aktiviert wird.
