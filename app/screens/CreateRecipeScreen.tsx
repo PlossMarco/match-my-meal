@@ -14,7 +14,7 @@ const EMPTY_UTENSIL = { name: '' };
 
 export const CreateRecipeScreen = () => {
   const navigation = useNavigation();
-  const { pickAndUploadImage, uploading } = useImageUpload();
+  const { pickImage, uploadImage, uploading } = useImageUpload();
   const { suggestions, searchIngredients, clearSuggestions } = useIngredientSuggestions();
   const { suggestions: utensilSuggestions, searchUtensils, clearSuggestions: clearUtensilSuggestions } = useUtensilSuggestions();
 
@@ -23,7 +23,8 @@ export const CreateRecipeScreen = () => {
   const [description, setDescription] = useState('');
   const [prepTime, setPrepTime] = useState('');
   const [servings, setServings] = useState('2');
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imageUri, setImageUri] = useState<string | null>(null);    // Lokale URI für Vorschau
+  const [imageBase64, setImageBase64] = useState<string | null>(null); // Base64 für Upload beim Speichern
 
   // Zutaten und Utensilien als Arrays
   const [ingredients, setIngredients] = useState([{ ...EMPTY_INGREDIENT }]);
@@ -126,7 +127,7 @@ export const CreateRecipeScreen = () => {
           servings: parseInt(servings),
           is_user_recipe: true,
           created_by: user.id,
-          image_url: imageUrl || null,
+          image_url: null,
           ...dietFlags,
         })
         .select()
@@ -163,13 +164,12 @@ export const CreateRecipeScreen = () => {
         );
       }
 
-      // Bild von temp ID zur echten Rezept ID umbenennen
-      if (imageUrl) {
-        const oldPath = imageUrl.split('/').slice(-2).join('/');
-        const newPath = `${user.id}/${recipe.id}.jpg`;
-        await supabase.storage.from('recipe-images').move(oldPath, newPath);
-        const { data: { publicUrl } } = supabase.storage.from('recipe-images').getPublicUrl(newPath);
-        await supabase.from('recipes').update({ image_url: publicUrl }).eq('id', recipe.id);
+      // Bild jetzt hochladen – mit der echten recipe.id, direkt unter richtigem Namen
+      if (imageBase64) {
+        const publicUrl = await uploadImage(recipe.id, imageBase64);
+        if (publicUrl) {
+          await supabase.from('recipes').update({ image_url: publicUrl }).eq('id', recipe.id);
+        }
       }
 
       navigation.goBack();
@@ -196,20 +196,22 @@ export const CreateRecipeScreen = () => {
 
       {error && <Text style={styles.errorText}>{error}</Text>}
 
-      {/* Bild hochladen */}
+      {/* Bild auswählen – Vorschau lokal, Upload erst beim Speichern */}
       <Text style={styles.sectionTitle}>Bild</Text>
       <View style={styles.section}>
         <TouchableOpacity
           style={styles.imageUploadButton}
           onPress={async () => {
-            if (!title.trim()) { setError('Bitte erst einen Titel eingeben'); return; }
-            const tempId = 'temp_' + Date.now();
-            const url = await pickAndUploadImage(tempId);
-            if (url) setImageUrl(url);
+            // Bild auswählen – lädt noch nicht hoch, merkt sich nur URI + base64
+            const picked = await pickImage();
+            if (picked) {
+              setImageUri(picked.uri);
+              setImageBase64(picked.base64);
+            }
           }}
         >
-          {imageUrl ? (
-            <Image source={{ uri: imageUrl }} style={styles.previewImage} />
+          {imageUri ? (
+            <Image source={{ uri: imageUri }} style={styles.previewImage} />
           ) : (
             <Text style={styles.imageUploadText}>{uploading ? 'Lädt hoch...' : '📷 Bild auswählen'}</Text>
           )}

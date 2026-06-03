@@ -1,7 +1,7 @@
-import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, Switch, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, Switch, ActivityIndicator, Image } from 'react-native';
 import { useState, useEffect } from 'react';
-import { supabase } from '../lib/supabase';
-import { useNavigation } from '@react-navigation/native';
+import { useImageUpload } from '../hooks/useImageUpload';
+import { supabase } from '../lib/supabase';import { useNavigation } from '@react-navigation/native';
 import { useIngredientSuggestions } from '../hooks/useIngredientSuggestions';
 import { useUtensilSuggestions } from '../hooks/useUtensilSuggestions';
 
@@ -10,12 +10,17 @@ export const EditRecipeScreen = ({ route }: any) => {
   const { recipeId } = route.params;
   const { suggestions, searchIngredients, clearSuggestions } = useIngredientSuggestions();
   const { suggestions: utensilSuggestions, searchUtensils, clearSuggestions: clearUtensilSuggestions } = useUtensilSuggestions();
+  const { pickImage, uploadImage } = useImageUpload();
 
   // Basis Rezeptfelder
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [prepTime, setPrepTime] = useState('');
   const [servings, setServings] = useState('2');
+
+  // Bild – imageUri für Vorschau, imageBase64 nur gesetzt wenn neues Bild gewählt wurde
+  const [imageUri, setImageUri] = useState<string | null>(null);
+  const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [ingredients, setIngredients] = useState<any[]>([]);
   const [utensils, setUtensils] = useState<any[]>([]);
   const [activeIngredientIndex, setActiveIngredientIndex] = useState<number | null>(null);
@@ -53,6 +58,8 @@ export const EditRecipeScreen = ({ route }: any) => {
             histamine_free: recipe.histamine_free, diabetes_friendly: recipe.diabetes_friendly,
             halal: recipe.halal, kosher: recipe.kosher,
           });
+          // Bestehendes Bild als Vorschau setzen
+          if (recipe.image_url) setImageUri(recipe.image_url);
         }
 
         // Zutaten laden
@@ -217,6 +224,17 @@ export const EditRecipeScreen = ({ route }: any) => {
         );
       }
 
+      // Neues Bild hochladen – nur wenn der User eins gewählt hat (imageBase64 gesetzt)
+      // upsert im Hook überschreibt das alte Bild unter derselben recipe.id
+      if (imageBase64) {
+        const publicUrl = await uploadImage(recipeId, imageBase64);
+        if (publicUrl) {
+          // Cache-Buster anhängen – erzwingt Neuladen, da Dateiname (und damit URL) sonst gleich bleibt
+          const bustedUrl = `${publicUrl}?v=${Date.now()}`;
+          await supabase.from('recipes').update({ image_url: bustedUrl }).eq('id', recipeId);
+        }
+      }
+
       navigation.goBack();
     } catch (err) {
       setError('Rezept konnte nicht gespeichert werden');
@@ -248,6 +266,27 @@ export const EditRecipeScreen = ({ route }: any) => {
       </View>
 
       {error && <Text style={styles.errorText}>{error}</Text>}
+
+      {/* Bild auswählen – Vorschau lokal oder bestehendes Bild, Upload erst beim Speichern */}
+      <Text style={styles.sectionTitle}>Bild</Text>
+      <View style={styles.section}>
+        <TouchableOpacity
+          style={styles.imageUploadButton}
+          onPress={async () => {
+            const picked = await pickImage();
+            if (picked) {
+              setImageUri(picked.uri);
+              setImageBase64(picked.base64);
+            }
+          }}
+        >
+          {imageUri ? (
+            <Image source={{ uri: imageUri }} style={styles.previewImage} />
+          ) : (
+            <Text style={styles.imageUploadText}>📷 Bild auswählen</Text>
+          )}
+        </TouchableOpacity>
+      </View>
 
       {/* Basis Informationen */}
       <Text style={styles.sectionTitle}>Allgemein</Text>
@@ -392,4 +431,7 @@ const styles = StyleSheet.create({
   addButtonText: { fontSize: 14, color: '#888' },
   toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 0.5, borderBottomColor: '#eee' },
   toggleLabel: { fontSize: 15, color: '#333' },
+  imageUploadButton: { height: 180, borderWidth: 1, borderColor: '#eee', borderRadius: 8, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  imageUploadText: { fontSize: 16, color: '#888' },
+  previewImage: { width: '100%', height: '100%' },
 });
