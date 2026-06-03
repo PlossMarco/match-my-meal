@@ -1,26 +1,25 @@
 import { useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system';
 import { supabase } from '../lib/supabase';
 
 export const useImageUpload = () => {
   const [uploading, setUploading] = useState(false);
 
-  // Bild aus Galerie auswählen und hochladen
   const pickAndUploadImage = async (recipeId: string): Promise<string | null> => {
     try {
-      // Berechtigung anfragen
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
         alert('Bitte erlaube den Zugriff auf deine Fotos');
         return null;
       }
 
-      // Bild auswählen
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ['images'],
         allowsEditing: true,
-        aspect: [4, 3],  // Seitenverhältnis für Rezeptbilder
-        quality: 0.8,    // Komprimierung für kleinere Dateigröße
+        aspect: [4, 3],
+        quality: 0.5,
+        base64: true, // Base64 direkt vom ImagePicker
       });
 
       if (result.canceled) return null;
@@ -28,24 +27,34 @@ export const useImageUpload = () => {
       setUploading(true);
 
       const image = result.assets[0];
+      console.log('LOG 1: Bild ausgewählt, base64 vorhanden?', !!image.base64);
+      if (!image.base64) return null;
+
       const { data: { user } } = await supabase.auth.getUser();
+      console.log('LOG 2: User?', user?.id);
       if (!user) return null;
 
-      // Bild als Blob laden
-      const response = await fetch(image.uri);
-      const blob = await response.blob();
-
-      // Dateiname: user_id/recipe_id.jpg
       const fileName = `${user.id}/${recipeId}.jpg`;
+      console.log('LOG 3: fileName', fileName);
 
-      // Zu Supabase Storage hochladen
-      const { error: uploadError } = await supabase.storage
+      const base64Data = image.base64;
+      const binaryString = atob(base64Data);
+      const bytes = new Uint8Array(binaryString.length);
+      for (let i = 0; i < binaryString.length; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+      }
+      console.log('LOG 4: bytes Länge', bytes.length);
+
+      const { data: uploadData, error: uploadError } = await supabase.storage
         .from('recipe-images')
-        .upload(fileName, blob, { upsert: true }); // upsert = überschreiben wenn schon vorhanden
+        .upload(fileName, bytes, {
+          contentType: 'image/jpeg',
+          upsert: true,
+        });
+      console.log('LOG 5: upload fertig, error?', uploadError, 'data?', uploadData);
 
       if (uploadError) throw uploadError;
 
-      // Öffentliche URL zurückgeben
       const { data: { publicUrl } } = supabase.storage
         .from('recipe-images')
         .getPublicUrl(fileName);

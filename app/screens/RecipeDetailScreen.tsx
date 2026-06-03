@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, Image } from 'react-native';
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useNavigation } from '@react-navigation/native';
@@ -71,10 +71,15 @@ export const RecipeDetailScreen = ({ route }: any) => {
     <ScrollView style={styles.container}>
       {/* Bild Bereich mit Zurück Button darüber */}
       <View>
-        {/* Bild Platzhalter – später durch echtes Bild ersetzen */}
-        <View style={styles.imagePlaceholder}>
-          <Text style={styles.emoji}>🍽️</Text>
-        </View>
+        {/* Rezeptbild oder Platzhalter */}
+        {recipe.image_url ? (
+          <Image source={{ uri: recipe.image_url }} style={styles.recipeImage} />
+        ) : (
+          <View style={styles.imagePlaceholder}>
+            <Text style={styles.emoji}>🍽️</Text>
+          </View>  
+        )}
+
         {/* Zurück Button – absolut positioniert über dem Bild */}
         <TouchableOpacity
           style={styles.backButton}
@@ -129,6 +134,10 @@ export const RecipeDetailScreen = ({ route }: any) => {
 };
 
 const styles = StyleSheet.create({
+  recipeImage: {
+  height: 250,
+  width: '100%',
+},
   container: {
     flex: 1,
     backgroundColor: '#f5f5f5',

@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, Dimensions, ActivityIndicator, Modal, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, Dimensions, ActivityIndicator, Modal, TouchableOpacity, Image } from 'react-native';
 import Swiper from 'react-native-deck-swiper';
 import { useRecipes } from '../hooks/useRecipes';
 import { Recipe } from '../types';
@@ -78,10 +78,13 @@ export const SwipeScreen = () => {
             onPress={() => navigation.navigate('RecipeDetail', { recipeId: recipe.id })}
             activeOpacity={0.95} // Minimaler Opacity Effekt beim Tippen
           >
-            {/* Platzhalter bis echte Rezeptbilder implementiert sind */}
-            <View style={styles.imagePlaceholder}>
-              <Text style={styles.emoji}>🍽️</Text>
-            </View>
+            {recipe.image_url ? (
+              <Image source={{ uri: recipe.image_url }} style={styles.cardImage} />
+            ) : (
+              <View style={styles.imagePlaceholder}>
+                <Text style={styles.emoji}>🍽️</Text>
+              </View>
+            )}
             <View style={styles.cardContent}>
               <Text style={styles.title}>{recipe.title}</Text>
               <View style={styles.tags}>
@@ -172,6 +175,10 @@ export const SwipeScreen = () => {
 };
 
 const styles = StyleSheet.create({
+  cardImage: {
+  flex: 1,
+  width: '100%',
+},
   container: {
     flex: 1,
     backgroundColor: '#f5f5f5',
