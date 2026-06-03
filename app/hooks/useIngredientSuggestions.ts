@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 
-interface IngredientSuggestion {
+// Interface für Zutaten Vorschläge
+// is_category unterscheidet zwischen spezifischen Zutaten und Oberbegriffen
+export interface IngredientSuggestion {
   id: string;
   name: string;
   unit_suggestion: string | null;
   is_vegan: boolean;
+  is_category: boolean; // true = Oberbegriff z.B. "Vegane Milch", false = spezifische Zutat z.B. "Hafermilch"
 }
 
 export const useIngredientSuggestions = () => {
@@ -13,8 +16,9 @@ export const useIngredientSuggestions = () => {
   const [loading, setLoading] = useState(false);
 
   // Vorschläge suchen wenn User tippt
-  // Nur suchen wenn mindestens 2 Zeichen eingegeben
+  // Kategorien werden zuerst angezeigt damit User schnell einen Oberbegriff wählen kann
   const searchIngredients = async (query: string) => {
+    // Mindestens 2 Zeichen nötig um Suche zu starten
     if (query.length < 2) {
       setSuggestions([]);
       return;
@@ -25,8 +29,9 @@ export const useIngredientSuggestions = () => {
       const { data, error } = await supabase
         .from('ingredient_suggestions')
         .select('*')
-        .ilike('name', `${query}%`) // ilike = case-insensitive Suche
-        .limit(6);                  // Max 6 Vorschläge anzeigen
+        .ilike('name', `${query}%`)           // case-insensitive Suche vom Anfang des Namens
+        .order('is_category', { ascending: false }) // Kategorien zuerst (true > false)
+        .limit(8);                             // Etwas mehr als vorher wegen Kategorien
 
       if (error) throw error;
       setSuggestions(data || []);

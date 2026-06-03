@@ -311,17 +311,24 @@ return (
             {activeIngredientIndex === index && suggestions.length > 0 && (
               <View style={styles.suggestionsContainer}>
                 {suggestions.map(suggestion => (
-                  <TouchableOpacity
-                    key={suggestion.id}
-                    style={styles.suggestionItem}
-                    onPress={() => selectSuggestion(index, suggestion)}
-                  >
-                    <Text style={styles.suggestionText}>{suggestion.name}</Text>
-                    {suggestion.unit_suggestion && (
-                      <Text style={styles.suggestionUnit}>{suggestion.unit_suggestion}</Text>
-                    )}
-                  </TouchableOpacity>
-                ))}
+  <TouchableOpacity
+    key={suggestion.id}
+    style={styles.suggestionItem}
+    onPress={() => selectSuggestion(index, suggestion)}
+  >
+    <View style={styles.suggestionLeft}>
+      {suggestion.is_category && (
+        <View style={styles.categoryBadge}>
+          <Text style={styles.categoryBadgeText}>Kategorie</Text>
+        </View>
+      )}
+      <Text style={styles.suggestionText}>{suggestion.name}</Text>
+    </View>
+    {suggestion.unit_suggestion && (
+      <Text style={styles.suggestionUnit}>{suggestion.unit_suggestion}</Text>
+    )}
+  </TouchableOpacity>
+))}
               </View>
             )}
             {/* Zutat melden wenn nicht gefunden */}
@@ -417,6 +424,23 @@ return (
 };
 
 const styles = StyleSheet.create({
+  suggestionLeft: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: 8,
+  flex: 1,
+},
+categoryBadge: {
+  backgroundColor: '#e8f5e9',
+  paddingHorizontal: 6,
+  paddingVertical: 2,
+  borderRadius: 4,
+},
+categoryBadgeText: {
+  fontSize: 11,
+  color: '#2e7d32',
+  fontWeight: '500',
+},
   container: {
     flex: 1,
     backgroundColor: '#f5f5f5',
