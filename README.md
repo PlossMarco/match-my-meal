@@ -122,17 +122,24 @@ rezept-app/
 ## Geplante Features
 
 ### App Features
-- 🔲 Echte Rezeptbilder
-- 🔲 Zutaten und vegane Alternativen
+- 🔲 Zutaten und vegane Alternativen einpflegen
 - 🔲 "Aber vegan" Logik – nicht-vegane Rezepte automatisch anpassen
 - 🔲 Portionsgröße direkt am Rezept anpassen
+- 🔲 Vollständige Rezeptansicht mit Kochschritten (aktueller Detail-Screen ist nur die Zusammenfassung)
+- 🔲 Kommentarfunktion für Rezepte (inkl. Moderation/Melden)
 
-### User Rezepte
-- 🔲 Rezepte hochladen
-- 🔲 Rezepte bearbeiten mit Versionsverlauf (max. 2 Versionen gleichzeitig)
-- 🔲 Rezepte löschen
-- 🔲 Score System: Like % (40%) + Rating (35%) + Ranking (25%)
-- 🔲 Optische Unterscheidung von App Rezepten
+### Favoriten
+- 🔲 Karten antippbar zur Detailansicht machen
+
+### Swipe-Stapel
+- 🔲 Gewichteter Zufall: abgelehnte Rezepte erscheinen gestuft seltener (nach 3x Ablehnen die Ausblenden-Frage)
+- 🔲 Toggle: bereits favorisierte Rezepte beim Swipen ausblenden
+- 🔲 SwipeScreen bei Fokus neu laden (damit geänderte Bilder sofort erscheinen)
+
+### Score & Ranking
+- ✅ Rating-System: Sterne 1-5, eine Bewertung pro User (änderbar/löschbar), eigene Rezepte nicht bewertbar
+- 🔲 Score-Berechnung aus Rating (60%) + Like% (40%) mit Konfidenzfaktor gegen Wenig-Stimmen-Verzerrung
+- 🔲 Ranking-Screen mit Kategorien (vegan, vegetarisch, glutenfrei, … + Newcomer ≤ 3 Monate alt)
 
 ### Gruppen Feature
 - 🔲 Temporäre Gruppen (Party, Urlaub) – frisch swipen oder aus Favoriten
@@ -142,6 +149,9 @@ rezept-app/
 - 🔲 Algorithmus: von Gruppe gelikte Rezepte häufiger anzeigen
 - 🔲 Rezept des Tages basierend auf Gruppenvorlieben
 - 🔲 Reset durch Entfernen und Wiederhinzufügen
+
+### Versionsverlauf
+- 🔲 Versionsverlauf UI im Edit Screen (max. 2 Versionen gleichzeitig, schlechtere fliegt raus)
 
 ### Monetarisierung
 - 🔲 Freemium Modell
