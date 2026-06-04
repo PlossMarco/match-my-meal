@@ -3,7 +3,7 @@ import Swiper from 'react-native-deck-swiper';
 import { useRecipes } from '../hooks/useRecipes';
 import { Recipe } from '../types';
 import { useSwipe } from '../hooks/useSwipe';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { usePreferencesContext } from '../lib/PreferencesContext';
 import { useNavigation } from '@react-navigation/native';
 
@@ -11,16 +11,29 @@ import { useNavigation } from '@react-navigation/native';
 const { height } = Dimensions.get('window');
 
 export const SwipeScreen = () => {
-  // Präferenzen, ausgeblendete IDs und hideRecipe aus dem globalen Context
-  // hideRecipe wird umbenannt um Konflikt mit useSwipe's hideRecipe zu vermeiden
-  const { preferences, hiddenRecipeIds, hideRecipe: hideRecipeInContext } = usePreferencesContext();
-  
-  // Rezepte gefiltert nach Präferenzen und ausgeblendeten IDs
-  const { recipes, loading, error, reload } = useRecipes(preferences, hiddenRecipeIds);
-  
-  // Swipe Logik – bekommt hideRecipeInContext um globalen State zu aktualisieren
-  const { handleSwipe, showHidePrompt, hideRecipe, dismissPrompt } = useSwipe(hideRecipeInContext);
-  
+  const {
+    preferences,
+    hiddenRecipeIds,
+    hideRecipe: hideRecipeInContext,
+    favoriteRecipeIds,
+    addFavoriteRecipeId,
+  } = usePreferencesContext();
+
+  const [hideFavorites, setHideFavorites] = useState(false);
+
+  // Wenn Toggle aktiv: Favoriten-IDs zur Ausblend-Liste hinzufügen
+  const exclusionIds = useMemo(
+    () => hideFavorites ? [...hiddenRecipeIds, ...favoriteRecipeIds] : hiddenRecipeIds,
+    [hideFavorites, hiddenRecipeIds, favoriteRecipeIds],
+  );
+
+  const { recipes, loading, error, reload } = useRecipes(preferences, exclusionIds);
+
+  const { handleSwipe, showHidePrompt, hideRecipe, dismissPrompt } = useSwipe(
+    hideRecipeInContext,
+    addFavoriteRecipeId,
+  );
+
   // Key für den Swiper – bei Änderung wird der Swiper komplett neu erstellt
   const [swiperKey, setSwiperKey] = useState(0);
 
@@ -65,9 +78,7 @@ export const SwipeScreen = () => {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.header}>Was kochst du heute?</Text>
-      
-      {/* key={swiperKey} zwingt React den Swiper neu zu erstellen wenn alle Karten geswiped */}
+      {/* Swiper füllt den vollen Container – Position der Karten bleibt korrekt */}
       <Swiper
         key={swiperKey}
         cards={recipes}
@@ -170,6 +181,19 @@ export const SwipeScreen = () => {
           </View>
         </View>
       </Modal>
+
+      {/* Header nach Swiper und Modal im JSX → liegt automatisch darüber im Render-Stack */}
+      <View style={styles.headerRow}>
+        <Text style={styles.header}>Was kochst du heute?</Text>
+        <TouchableOpacity
+          style={[styles.toggleButton, hideFavorites && styles.toggleButtonActive]}
+          onPress={() => setHideFavorites(prev => !prev)}
+        >
+          <Text style={[styles.toggleButtonText, hideFavorites && styles.toggleButtonTextActive]}>
+            {hideFavorites ? '★' : '☆'}
+          </Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 };
@@ -188,13 +212,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  headerRow: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    paddingTop: 60,
+    paddingBottom: 10,
+    paddingHorizontal: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 10, // Android: über den Swiper-Karten (elevation: 5)
+  },
   header: {
     fontSize: 22,
     fontWeight: '500',
     color: '#333',
+    flex: 1,
     textAlign: 'center',
-    marginTop: 60,
-    marginBottom: 10,
   },
   loadingText: {
     marginTop: 12,
@@ -298,5 +334,25 @@ const styles = StyleSheet.create({
   modalButtonSecondaryText: {
     color: '#888',
     fontSize: 16,
+  },
+  toggleButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#ccc',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  toggleButtonActive: {
+    backgroundColor: '#333',
+    borderColor: '#333',
+  },
+  toggleButtonText: {
+    fontSize: 16,
+    color: '#aaa',
+  },
+  toggleButtonTextActive: {
+    color: 'white',
   },
 });

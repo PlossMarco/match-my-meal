@@ -78,7 +78,8 @@ export const useRecipes = (
     preferences?.halal,
     preferences?.kosher,
     preferences?.max_prep_time,
-    hiddenRecipeIds.length, // Länge statt Array direkt – Array wäre immer "neu"
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    hiddenRecipeIds.join(','), // join statt Array direkt – Array-Referenz wäre immer "neu"
   ]);
 
   // reload wird im SwipeScreen aufgerufen wenn alle Karten geswiped wurden

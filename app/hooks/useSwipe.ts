@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 
-// onHideRecipe kommt aus PreferencesContext und aktualisiert den globalen State
-export const useSwipe = (onHideRecipe: (recipeId: string) => Promise<void>) => {
+export const useSwipe = (
+  onHideRecipe: (recipeId: string) => Promise<void>,
+  onLike?: (recipeId: string) => void,
+) => {
   // Steuert ob der "Rezept ausblenden?" Dialog angezeigt wird
   const [showHidePrompt, setShowHidePrompt] = useState(false);
   // ID des Rezepts für das der Dialog gerade angezeigt wird
@@ -29,7 +31,9 @@ export const useSwipe = (onHideRecipe: (recipeId: string) => Promise<void>) => {
       .single();
 
     if (direction === 'left') {
-      // Gemocht – consecutive_dislikes zurücksetzen falls vorhanden
+      // Gemocht – Context über neue Favoriten-ID informieren
+      onLike?.(recipeId);
+      // consecutive_dislikes zurücksetzen falls vorhanden
       if (existing) {
         await supabase
           .from('user_recipe_preferences')

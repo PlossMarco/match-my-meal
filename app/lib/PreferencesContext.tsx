@@ -25,9 +25,11 @@ interface PreferencesContextType {
   preferences: Preferences;
   savePreferences: (newPreferences: Preferences) => Promise<void>;
   loading: boolean;
-  hiddenRecipeIds: string[];          // IDs aller ausgeblendeten Rezepte
+  hiddenRecipeIds: string[];
   unhideRecipe: (recipeId: string) => Promise<void>;
   hideRecipe: (recipeId: string) => Promise<void>;
+  favoriteRecipeIds: string[];        // IDs aller gemochten Rezepte (direction='left')
+  addFavoriteRecipeId: (id: string) => void;
 }
 
 // Context erstellen mit Standardwerten als Fallback
@@ -39,6 +41,8 @@ const PreferencesContext = createContext<PreferencesContextType>({
   hiddenRecipeIds: [],
   unhideRecipe: async () => {},
   hideRecipe: async () => {},
+  favoriteRecipeIds: [],
+  addFavoriteRecipeId: () => {},
 });
 
 // Provider – wrapping die gesamte App in App.tsx
@@ -46,8 +50,8 @@ const PreferencesContext = createContext<PreferencesContextType>({
 export const PreferencesProvider = ({ children }: { children: ReactNode }) => {
   const [preferences, setPreferences] = useState<Preferences>(DEFAULT_PREFERENCES);
   const [loading, setLoading] = useState(true);
-  // Liste der ausgeblendeten Rezept IDs – wird global geteilt
   const [hiddenRecipeIds, setHiddenRecipeIds] = useState<string[]>([]);
+  const [favoriteRecipeIds, setFavoriteRecipeIds] = useState<string[]>([]);
 
   // Einmalig beim Start laden – Präferenzen und ausgeblendete Rezepte
   useEffect(() => {
@@ -74,6 +78,15 @@ export const PreferencesProvider = ({ children }: { children: ReactNode }) => {
           .eq('hidden', true);
 
         setHiddenRecipeIds(hiddenData?.map((h: any) => h.recipe_id) || []);
+
+        // IDs aller gemochten Rezepte laden (direction='left' = nach rechts geswiped)
+        const { data: favData } = await supabase
+          .from('swipes')
+          .select('recipe_id')
+          .eq('user_id', user.id)
+          .eq('direction', 'left');
+
+        setFavoriteRecipeIds(favData?.map((s: any) => s.recipe_id) || []);
       } catch (err) {
         console.error(err);
       } finally {
@@ -125,6 +138,10 @@ export const PreferencesProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const addFavoriteRecipeId = (id: string) => {
+    setFavoriteRecipeIds(prev => [...prev, id]);
+  };
+
   // Rezept dauerhaft ausblenden – fügt es zu hiddenRecipeIds hinzu
   // Wird von useSwipe aufgerufen wenn User "Ja, ausblenden" bestätigt
   const hideRecipe = async (recipeId: string) => {
@@ -147,7 +164,7 @@ export const PreferencesProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     // Alle Werte und Funktionen für Kind-Komponenten bereitstellen
-    <PreferencesContext.Provider value={{ preferences, savePreferences, loading, hiddenRecipeIds, unhideRecipe, hideRecipe }}>
+    <PreferencesContext.Provider value={{ preferences, savePreferences, loading, hiddenRecipeIds, unhideRecipe, hideRecipe, favoriteRecipeIds, addFavoriteRecipeId }}>
       {children}
     </PreferencesContext.Provider>
   );
