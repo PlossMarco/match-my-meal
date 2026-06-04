@@ -1,10 +1,14 @@
-import { View, Text, StyleSheet, FlatList, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { useFavorites } from '../hooks/useFavorites';
 import { Recipe } from '../types';
+import { useNavigation } from '@react-navigation/native';
 
 export const FavoritesScreen = () => {
   // Favoriten, Ladezustand und Fehler aus dem Hook holen
   const { favorites, loading, error } = useFavorites();
+
+  // Navigation Hook – für Weiterleitung zum Detail Screen
+  const navigation = useNavigation<any>();
 
   // Ladeindikator während Favoriten geladen werden
   if (loading) {
@@ -37,14 +41,19 @@ export const FavoritesScreen = () => {
   return (
     <View style={styles.container}>
       <Text style={styles.header}>Meine Favoriten</Text>
-      
+
       {/* FlatList ist performanter als ScrollView bei langen Listen
           da nur sichtbare Elemente gerendert werden */}
       <FlatList
         data={favorites}
         keyExtractor={(item: Recipe) => item.id} // Eindeutiger Key für React
         renderItem={({ item }) => (
-          <View style={styles.card}>
+          // TouchableOpacity macht die Karte antippbar – öffnet Detail Screen
+          <TouchableOpacity
+            style={styles.card}
+            onPress={() => navigation.navigate('RecipeDetail', { recipeId: item.id })}
+            activeOpacity={0.7}
+          >
             <View style={styles.cardContent}>
               <Text style={styles.title}>{item.title}</Text>
               <View style={styles.tags}>
@@ -66,7 +75,7 @@ export const FavoritesScreen = () => {
                 )}
               </View>
             </View>
-          </View>
+          </TouchableOpacity>
         )}
       />
     </View>
