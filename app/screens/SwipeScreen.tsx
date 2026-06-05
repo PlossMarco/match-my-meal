@@ -7,12 +7,20 @@ import { useState, useEffect, useMemo } from 'react';
 import { usePreferencesContext } from '../lib/PreferencesContext';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../lib/SettingsContext';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-// Bildschirmhöhe für die Kartengröße
-const { height } = Dimensions.get('window');
+
+const { height: WINDOW_HEIGHT } = Dimensions.get('window');
+
+const CARD_HEIGHT = WINDOW_HEIGHT * 0.6;
 
 export const SwipeScreen = () => {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const [swiperAreaHeight, setSwiperAreaHeight] = useState(0);
+  const cardMargin = swiperAreaHeight > 0
+    ? Math.max(0, Math.floor((swiperAreaHeight - CARD_HEIGHT) / 2))
+    : 20;
   const {
     preferences,
     hiddenRecipeIds,
@@ -80,8 +88,11 @@ export const SwipeScreen = () => {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
-      {/* Header in normalem Layout-Fluss – kein absolutes Positioning, kein zIndex-Problem */}
-      <View style={[styles.headerRow, { borderBottomColor: theme.border }]} pointerEvents="box-none">
+      {/* Header in normalem Flow – VOR dem Swiper */}
+      <View
+        style={[styles.headerRow, { borderBottomColor: theme.border, paddingTop: insets.top + 4 }]}
+        pointerEvents="box-none"
+      >
         <Text style={[styles.header, { color: theme.text }]}>Was kochst du heute?</Text>
         <TouchableOpacity
           style={[styles.toggleButton, { borderColor: theme.border }, hideFavorites && styles.toggleButtonActive]}
@@ -93,9 +104,9 @@ export const SwipeScreen = () => {
         </TouchableOpacity>
       </View>
 
-      {/* Swiper-Bereich füllt den verbleibenden Platz */}
+      <View style={{ flex: 1 }} onLayout={e => setSwiperAreaHeight(e.nativeEvent.layout.height)}>
       <Swiper
-        containerStyle={{ flex: 1 }}
+        containerStyle={{ position: 'relative', flex: 1 }}
         key={swiperKey}
         cards={recipes}
         renderCard={(recipe: Recipe) => (
@@ -156,6 +167,7 @@ export const SwipeScreen = () => {
           setSwiperKey(prev => prev + 1);
         }}
         backgroundColor='transparent'
+        cardVerticalMargin={cardMargin}
         stackSize={3}  // 3 Karten gleichzeitig im Stack anzeigen
         cardIndex={0}
         // Overlay Labels die beim Swipen erscheinen
@@ -188,6 +200,7 @@ export const SwipeScreen = () => {
           },
         }}
       />
+      </View>
 
       {/* Dialog zum Ausblenden nach 3x Dislike – gesteuert durch showHidePrompt State */}
       <Modal visible={showHidePrompt} transparent animationType="fade">
@@ -227,8 +240,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerRow: {
-    paddingTop: 60,
-    paddingBottom: 12,
+    paddingBottom: 8,
     paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
@@ -256,7 +268,7 @@ const styles = StyleSheet.create({
     color: '#888',
   },
   card: {
-    height: height * 0.65, // 65% der Bildschirmhöhe
+    height: WINDOW_HEIGHT * 0.6,
     borderRadius: 20,
     backgroundColor: 'white',
     shadowColor: '#000',

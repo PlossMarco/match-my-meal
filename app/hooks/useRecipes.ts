@@ -31,8 +31,10 @@ export const useRecipes = (
         .select('*');
 
       // Eigene Rezepte ausblenden – im Gruppen-Algorithmus später als implizites Like behandeln
+      // WICHTIG: neq() schließt auch NULL-Zeilen aus (SQL: NULL != id = NULL, nicht TRUE)
+      // Daher explizit: created_by != user.id ODER created_by IS NULL
       if (user) {
-        query = query.neq('created_by', user.id);
+        query = query.or(`created_by.neq.${user.id},created_by.is.null`);
       }
 
       if (hiddenRecipeIds.length > 0) {

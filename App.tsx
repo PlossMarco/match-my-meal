@@ -28,7 +28,7 @@ const Stack = createNativeStackNavigator();
 // Wird als einzelner Screen im Stack Navigator registriert
 const TabNavigator = () => {
   return (
-    <Tab.Navigator>
+    <Tab.Navigator screenOptions={{ headerShown: false }}>
       <Tab.Screen name="Entdecken" component={SwipeScreen} />
       <Tab.Screen name="Favoriten" component={FavoritesScreen} />
       <Tab.Screen name="Ranking" component={RankingScreen} />
