@@ -12,6 +12,7 @@ import { RecipeDetailScreen } from './app/screens/RecipeDetailScreen';
 import { CreateRecipeScreen } from './app/screens/CreateRecipeScreen';
 import { MyRecipesScreen } from './app/screens/MyRecipesScreen';
 import { EditRecipeScreen } from './app/screens/EditRecipeScreen';
+import { RankingScreen } from './app/screens/RankingScreen';
 
 // Tab Navigator für die drei Haupt-Screens nach dem Login
 const Tab = createBottomTabNavigator();
@@ -26,6 +27,7 @@ const TabNavigator = () => {
     <Tab.Navigator>
       <Tab.Screen name="Entdecken" component={SwipeScreen} />
       <Tab.Screen name="Favoriten" component={FavoritesScreen} />
+      <Tab.Screen name="Ranking" component={RankingScreen} />
       <Tab.Screen name="Erstellen" component={CreateRecipeScreen} />
       <Tab.Screen name="Meine Rezepte" component={MyRecipesScreen} />
       <Tab.Screen name="Profil" component={ProfileScreen} />
