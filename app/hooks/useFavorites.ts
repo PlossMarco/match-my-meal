@@ -62,5 +62,24 @@ export const useFavorites = () => {
     loadFavorites();
   }, []); // Leeres Array = nur einmal beim ersten Laden ausführen
 
-  return { favorites, loading, error };
+  const removeFavorite = async (recipeId: string) => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { error: deleteError } = await supabase
+        .from('swipes')
+        .delete()
+        .eq('user_id', user.id)
+        .eq('recipe_id', recipeId)
+        .eq('direction', 'left');
+
+      if (deleteError) throw deleteError;
+      setFavorites(prev => prev.filter(r => r.id !== recipeId));
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  return { favorites, loading, error, removeFavorite };
 };

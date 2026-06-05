@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useRanking, RankedRecipe } from '../hooks/useRanking';
+import { useTheme } from '../lib/SettingsContext';
 
 type Category = 'alle' | 'vegan' | 'vegetarisch' | 'glutenfrei' | 'newcomer'
   | 'high_protein' | 'high_fiber' | 'anti_inflammatory';
@@ -38,6 +39,7 @@ export const RankingScreen = () => {
   const { ranked, loading, error } = useRanking();
   const [category, setCategory] = useState<Category>('alle');
   const navigation = useNavigation<any>();
+  const theme = useTheme();
 
   const filtered = useMemo(() => {
     const now = Date.now();
@@ -55,15 +57,15 @@ export const RankingScreen = () => {
 
   if (loading) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#333" />
+      <View style={[styles.centered, { backgroundColor: theme.bg }]}>
+        <ActivityIndicator size="large" color={theme.text} />
       </View>
     );
   }
 
   if (error) {
     return (
-      <View style={styles.centered}>
+      <View style={[styles.centered, { backgroundColor: theme.bg }]}>
         <Text style={styles.errorText}>{error}</Text>
       </View>
     );
@@ -71,34 +73,33 @@ export const RankingScreen = () => {
 
   const renderItem = ({ item, index }: { item: RankedRecipe; index: number }) => {
     const rank = index + 1;
-    const medalColor = rank === 1 ? '#FFD700' : rank === 2 ? '#C0C0C0' : rank === 3 ? '#CD7F32' : '#ccc';
+    const medalColor = rank === 1 ? '#FFD700' : rank === 2 ? '#C0C0C0' : rank === 3 ? '#CD7F32' : theme.border;
 
     return (
       <TouchableOpacity
-        style={styles.card}
+        style={[styles.card, { backgroundColor: theme.card }]}
         onPress={() => navigation.navigate('RecipeDetail', { recipeId: item.id })}
         activeOpacity={0.7}
       >
-        {/* Rang-Badge */}
         <View style={[styles.rankBadge, { backgroundColor: medalColor }]}>
-          <Text style={styles.rankText}>{rank}</Text>
+          <Text style={[styles.rankText, { color: theme.text }]}>{rank}</Text>
         </View>
 
         <View style={styles.cardContent}>
           <View style={styles.cardHeader}>
-            <Text style={styles.title} numberOfLines={1}>{item.title}</Text>
-            <View style={[styles.scorePill, item.score > 0 ? styles.scorePillActive : styles.scorePillEmpty]}>
-              <Text style={styles.scoreText}>{scoreLabel(item.score)}</Text>
+            <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>{item.title}</Text>
+            <View style={[styles.scorePill, item.score > 0 ? styles.scorePillActive : { backgroundColor: theme.border }]}>
+              <Text style={[styles.scoreText, { color: theme.subtext }]}>{scoreLabel(item.score)}</Text>
             </View>
           </View>
 
           <View style={styles.meta}>
-            <Text style={styles.metaText}>⏱ {item.prep_time} Min</Text>
+            <Text style={[styles.metaText, { color: theme.subtext }]}>⏱ {item.prep_time} Min</Text>
             {item.rating_count > 0 && (
-              <Text style={styles.metaText}>{stars(item.avg_rating)} ({item.rating_count})</Text>
+              <Text style={[styles.metaText, { color: theme.subtext }]}>{stars(item.avg_rating)} ({item.rating_count})</Text>
             )}
             {item.like_rate > 0 && (
-              <Text style={styles.metaText}>❤ {Math.round(item.like_rate * 100)}%</Text>
+              <Text style={[styles.metaText, { color: theme.subtext }]}>❤ {Math.round(item.like_rate * 100)}%</Text>
             )}
           </View>
 
@@ -116,10 +117,9 @@ export const RankingScreen = () => {
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.header}>Ranking</Text>
+    <View style={[styles.container, { backgroundColor: theme.bg }]}>
+      <Text style={[styles.header, { color: theme.text }]}>Ranking</Text>
 
-      {/* Kategorie-Filter */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -128,10 +128,18 @@ export const RankingScreen = () => {
         {CATEGORIES.map(c => (
           <TouchableOpacity
             key={c.key}
-            style={[styles.filterChip, category === c.key && styles.filterChipActive]}
+            style={[
+              styles.filterChip,
+              { backgroundColor: theme.card },
+              category === c.key && { backgroundColor: theme.text },
+            ]}
             onPress={() => setCategory(c.key)}
           >
-            <Text style={[styles.filterText, category === c.key && styles.filterTextActive]}>
+            <Text style={[
+              styles.filterText,
+              { color: theme.subtext },
+              category === c.key && { color: theme.bg, fontWeight: '500' },
+            ]}>
               {c.label}
             </Text>
           </TouchableOpacity>
@@ -140,7 +148,7 @@ export const RankingScreen = () => {
 
       {filtered.length === 0 ? (
         <View style={styles.centered}>
-          <Text style={styles.emptyText}>Keine Rezepte in dieser Kategorie</Text>
+          <Text style={[styles.emptyText, { color: theme.subtext }]}>Keine Rezepte in dieser Kategorie</Text>
         </View>
       ) : (
         <FlatList
@@ -157,7 +165,6 @@ export const RankingScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
   },
   centered: {
     flex: 1,
@@ -168,7 +175,6 @@ const styles = StyleSheet.create({
   header: {
     fontSize: 22,
     fontWeight: '500',
-    color: '#333',
     textAlign: 'center',
     marginTop: 60,
     marginBottom: 12,
@@ -182,25 +188,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 20,
-    backgroundColor: '#e8e8e8',
-  },
-  filterChipActive: {
-    backgroundColor: '#333',
   },
   filterText: {
     fontSize: 13,
-    color: '#555',
-  },
-  filterTextActive: {
-    color: '#fff',
-    fontWeight: '500',
   },
   list: {
     paddingHorizontal: 16,
     paddingBottom: 24,
   },
   card: {
-    backgroundColor: '#fff',
     borderRadius: 12,
     marginBottom: 10,
     flexDirection: 'row',
@@ -218,7 +214,6 @@ const styles = StyleSheet.create({
   rankText: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#444',
   },
   cardContent: {
     flex: 1,
@@ -235,7 +230,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
     fontWeight: '500',
-    color: '#333',
   },
   scorePill: {
     paddingHorizontal: 8,
@@ -245,12 +239,8 @@ const styles = StyleSheet.create({
   scorePillActive: {
     backgroundColor: '#e8f5e9',
   },
-  scorePillEmpty: {
-    backgroundColor: '#f0f0f0',
-  },
   scoreText: {
     fontSize: 12,
-    color: '#555',
     fontWeight: '500',
   },
   meta: {
@@ -260,7 +250,6 @@ const styles = StyleSheet.create({
   },
   metaText: {
     fontSize: 12,
-    color: '#777',
   },
   tags: {
     flexDirection: 'row',
@@ -295,6 +284,5 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 16,
-    color: '#888',
   },
 });

@@ -53,9 +53,9 @@ export const SwipeScreen = () => {
   // Ladeindikator beim ersten Laden
   if (loading) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#333" />
-        <Text style={styles.loadingText}>Rezepte werden geladen...</Text>
+      <View style={[styles.centered, { backgroundColor: theme.bg }]}>
+        <ActivityIndicator size="large" color={theme.text} />
+        <Text style={[styles.loadingText, { color: theme.subtext }]}>Rezepte werden geladen...</Text>
       </View>
     );
   }
@@ -63,7 +63,7 @@ export const SwipeScreen = () => {
   // Fehlermeldung wenn Laden fehlgeschlagen
   if (error) {
     return (
-      <View style={styles.centered}>
+      <View style={[styles.centered, { backgroundColor: theme.bg }]}>
         <Text style={styles.errorText}>{error}</Text>
       </View>
     );
@@ -72,8 +72,8 @@ export const SwipeScreen = () => {
   // Leerer Zustand wenn keine Rezepte den Filtern entsprechen
   if (recipes.length === 0) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.emptyText}>Keine Rezepte gefunden</Text>
+      <View style={[styles.centered, { backgroundColor: theme.bg }]}>
+        <Text style={[styles.emptyText, { color: theme.subtext }]}>Keine Rezepte gefunden</Text>
       </View>
     );
   }
@@ -94,8 +94,8 @@ export const SwipeScreen = () => {
       </View>
 
       {/* Swiper-Bereich füllt den verbleibenden Platz */}
-      <View style={{ flex: 1 }}>
       <Swiper
+        containerStyle={{ flex: 1 }}
         key={swiperKey}
         cards={recipes}
         renderCard={(recipe: Recipe) => (
@@ -208,7 +208,6 @@ export const SwipeScreen = () => {
           </View>
         </View>
       </Modal>
-      </View>
     </View>
   );
 };

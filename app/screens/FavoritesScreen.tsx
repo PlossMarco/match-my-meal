@@ -1,13 +1,33 @@
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
 import { useFavorites } from '../hooks/useFavorites';
 import { Recipe } from '../types';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../lib/SettingsContext';
+import { usePreferencesContext } from '../lib/PreferencesContext';
 
 export const FavoritesScreen = () => {
-  const { favorites, loading, error } = useFavorites();
+  const { favorites, loading, error, removeFavorite } = useFavorites();
+  const { removeFavoriteRecipeId } = usePreferencesContext();
   const navigation = useNavigation<any>();
   const theme = useTheme();
+
+  const confirmRemove = (id: string) => {
+    Alert.alert(
+      'Aus Favoriten entfernen?',
+      'Möchtest du dieses Rezept aus deinen Favoriten löschen?',
+      [
+        { text: 'Abbrechen', style: 'cancel' },
+        {
+          text: 'Entfernen',
+          style: 'destructive',
+          onPress: async () => {
+            await removeFavorite(id);
+            removeFavoriteRecipeId(id);
+          },
+        },
+      ]
+    );
+  };
 
   if (loading) {
     return (
@@ -41,30 +61,39 @@ export const FavoritesScreen = () => {
         data={favorites}
         keyExtractor={(item: Recipe) => item.id}
         renderItem={({ item }) => (
-          <TouchableOpacity
-            style={[styles.card, { backgroundColor: theme.card }]}
-            onPress={() => navigation.navigate('RecipeDetail', { recipeId: item.id })}
-            activeOpacity={0.7}
-          >
-            <View style={styles.cardContent}>
-              <Text style={[styles.title, { color: theme.text }]}>{item.title}</Text>
-              <View style={styles.tags}>
-                <View style={[styles.tag, { backgroundColor: theme.bg }]}>
-                  <Text style={[styles.tagText, { color: theme.subtext }]}>⏱ {item.prep_time} Min</Text>
+          <View style={[styles.card, { backgroundColor: theme.card }]}>
+            <TouchableOpacity
+              style={styles.cardMain}
+              onPress={() => navigation.navigate('RecipeDetail', { recipeId: item.id })}
+              activeOpacity={0.7}
+            >
+              <View style={styles.cardContent}>
+                <Text style={[styles.title, { color: theme.text }]}>{item.title}</Text>
+                <View style={styles.tags}>
+                  <View style={[styles.tag, { backgroundColor: theme.bg }]}>
+                    <Text style={[styles.tagText, { color: theme.subtext }]}>⏱ {item.prep_time} Min</Text>
+                  </View>
+                  {item.vegan && (
+                    <View style={[styles.tag, styles.tagGreen]}>
+                      <Text style={styles.tagText}>🌱 Vegan</Text>
+                    </View>
+                  )}
+                  {item.vegetarian && !item.vegan && (
+                    <View style={[styles.tag, styles.tagGreen]}>
+                      <Text style={styles.tagText}>🥗 Vegetarisch</Text>
+                    </View>
+                  )}
                 </View>
-                {item.vegan && (
-                  <View style={[styles.tag, styles.tagGreen]}>
-                    <Text style={styles.tagText}>🌱 Vegan</Text>
-                  </View>
-                )}
-                {item.vegetarian && !item.vegan && (
-                  <View style={[styles.tag, styles.tagGreen]}>
-                    <Text style={styles.tagText}>🥗 Vegetarisch</Text>
-                  </View>
-                )}
               </View>
-            </View>
-          </TouchableOpacity>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.removeBtn, { borderLeftColor: theme.border }]}
+              onPress={() => confirmRemove(item.id)}
+              activeOpacity={0.6}
+            >
+              <Text style={styles.removeBtnText}>✕</Text>
+            </TouchableOpacity>
+          </View>
         )}
       />
     </View>
@@ -88,15 +117,25 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     marginHorizontal: 16,
     marginBottom: 12,
+    flexDirection: 'row',
     shadowColor: '#000',
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
+    overflow: 'hidden',
   },
+  cardMain: { flex: 1 },
   cardContent: { padding: 16 },
   title: { fontSize: 18, fontWeight: '500', marginBottom: 8 },
   tags: { flexDirection: 'row', gap: 8 },
   tag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
   tagGreen: { backgroundColor: '#e8f5e9' },
   tagText: { fontSize: 12, color: '#555' },
+  removeBtn: {
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderLeftWidth: 0.5,
+  },
+  removeBtnText: { fontSize: 18, color: '#e24b4a' },
 });

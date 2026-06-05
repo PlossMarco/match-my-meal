@@ -30,6 +30,7 @@ interface PreferencesContextType {
   hideRecipe: (recipeId: string) => Promise<void>;
   favoriteRecipeIds: string[];        // IDs aller gemochten Rezepte (direction='left')
   addFavoriteRecipeId: (id: string) => void;
+  removeFavoriteRecipeId: (id: string) => void;
 }
 
 // Context erstellen mit Standardwerten als Fallback
@@ -43,6 +44,7 @@ const PreferencesContext = createContext<PreferencesContextType>({
   hideRecipe: async () => {},
   favoriteRecipeIds: [],
   addFavoriteRecipeId: () => {},
+  removeFavoriteRecipeId: () => {},
 });
 
 // Provider – wrapping die gesamte App in App.tsx
@@ -142,6 +144,10 @@ export const PreferencesProvider = ({ children }: { children: ReactNode }) => {
     setFavoriteRecipeIds(prev => [...prev, id]);
   };
 
+  const removeFavoriteRecipeId = (id: string) => {
+    setFavoriteRecipeIds(prev => prev.filter(fid => fid !== id));
+  };
+
   // Rezept dauerhaft ausblenden – fügt es zu hiddenRecipeIds hinzu
   // Wird von useSwipe aufgerufen wenn User "Ja, ausblenden" bestätigt
   const hideRecipe = async (recipeId: string) => {
@@ -164,7 +170,7 @@ export const PreferencesProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     // Alle Werte und Funktionen für Kind-Komponenten bereitstellen
-    <PreferencesContext.Provider value={{ preferences, savePreferences, loading, hiddenRecipeIds, unhideRecipe, hideRecipe, favoriteRecipeIds, addFavoriteRecipeId }}>
+    <PreferencesContext.Provider value={{ preferences, savePreferences, loading, hiddenRecipeIds, unhideRecipe, hideRecipe, favoriteRecipeIds, addFavoriteRecipeId, removeFavoriteRecipeId }}>
       {children}
     </PreferencesContext.Provider>
   );
