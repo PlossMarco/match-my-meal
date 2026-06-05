@@ -23,10 +23,17 @@ export const useRecipes = (
     try {
       if (!isReload) setLoading(true);
 
+      const { data: { user } } = await supabase.auth.getUser();
+
       // Basisabfrage – ohne feste Sortierung, da wir gewichtet shufflen
       let query = supabase
         .from('recipes')
         .select('*');
+
+      // Eigene Rezepte ausblenden – im Gruppen-Algorithmus später als implizites Like behandeln
+      if (user) {
+        query = query.neq('created_by', user.id);
+      }
 
       if (hiddenRecipeIds.length > 0) {
         query = query.not('id', 'in', `(${hiddenRecipeIds.join(',')})`);
@@ -55,7 +62,6 @@ export const useRecipes = (
 
       // Dislike-Zähler laden um Gewichte zu berechnen
       // Nur Einträge für die aktuell gefetchten Rezepte – kein full-table-scan
-      const { data: { user } } = await supabase.auth.getUser();
       const dislikeMap: Record<string, number> = {};
       if (user && recipes.length > 0) {
         const { data: prefs } = await supabase

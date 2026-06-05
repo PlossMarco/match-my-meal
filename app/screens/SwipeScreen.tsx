@@ -200,9 +200,9 @@ export const SwipeScreen = () => {
 
 const styles = StyleSheet.create({
   cardImage: {
-  flex: 1,
-  width: '100%',
-},
+    flex: 1,
+    width: '100%',
+  },
   container: {
     flex: 1,
     backgroundColor: '#f5f5f5',
