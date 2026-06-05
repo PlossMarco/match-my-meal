@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, Switch, ActivityIndicator, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, ActivityIndicator, Image } from 'react-native';
 import { useState, useEffect } from 'react';
 import { useImageUpload } from '../hooks/useImageUpload';
 import { supabase } from '../lib/supabase';import { useNavigation } from '@react-navigation/native';
@@ -25,12 +25,6 @@ export const EditRecipeScreen = ({ route }: any) => {
   const [utensils, setUtensils] = useState<any[]>([]);
   const [activeIngredientIndex, setActiveIngredientIndex] = useState<number | null>(null);
   const [activeUtensilIndex, setActiveUtensilIndex] = useState<number | null>(null);
-  const [dietFlags, setDietFlags] = useState({
-    vegan: false, vegetarian: false, pescetarian: false,
-    gluten_free: false, lactose_free: false, low_carb: false,
-    keto: false, fructose_free: false, histamine_free: false,
-    diabetes_friendly: false, halal: false, kosher: false,
-  });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,14 +44,6 @@ export const EditRecipeScreen = ({ route }: any) => {
           setDescription(recipe.description || '');
           setPrepTime(String(recipe.prep_time));
           setServings(String(recipe.servings));
-          setDietFlags({
-            vegan: recipe.vegan, vegetarian: recipe.vegetarian,
-            pescetarian: recipe.pescetarian, gluten_free: recipe.gluten_free,
-            lactose_free: recipe.lactose_free, low_carb: recipe.low_carb,
-            keto: recipe.keto, fructose_free: recipe.fructose_free,
-            histamine_free: recipe.histamine_free, diabetes_friendly: recipe.diabetes_friendly,
-            halal: recipe.halal, kosher: recipe.kosher,
-          });
           // Bestehendes Bild als Vorschau setzen
           if (recipe.image_url) setImageUri(recipe.image_url);
         }
@@ -143,12 +129,14 @@ export const EditRecipeScreen = ({ route }: any) => {
 
   const addUtensil = () => setUtensils([...utensils, { name: '' }]);
   const removeUtensil = (index: number) => setUtensils(utensils.filter((_, i) => i !== index));
-  const toggleDietFlag = (key: string) => setDietFlags(prev => ({ ...prev, [key]: !prev[key as keyof typeof prev] }));
 
   // Rezept speichern – neue Version erstellen
   const saveRecipe = async () => {
     if (!title.trim()) { setError('Bitte einen Titel eingeben'); return; }
     if (!prepTime || isNaN(parseInt(prepTime))) { setError('Bitte eine gültige Zubereitungszeit eingeben'); return; }
+
+    const validIngredients = ingredients.filter(i => i.name.trim());
+    const vegan = validIngredients.length > 0 && validIngredients.every(i => i.is_vegan);
 
     try {
       setSaving(true);
@@ -174,13 +162,14 @@ export const EditRecipeScreen = ({ route }: any) => {
         nextVersionNumber = versions.length + 1;
       }
 
-      // Rezept updaten
+      // Rezept updaten – vegan aus Zutaten berechnet, andere Flags bleiben in DB erhalten
       await supabase.from('recipes').update({
         title: title.trim(),
         description: description.trim() || null,
         prep_time: parseInt(prepTime),
         servings: parseInt(servings),
-        ...dietFlags,
+        vegan,
+        can_be_vegan: vegan,
       }).eq('id', recipeId);
 
       // Neue Version speichern
@@ -191,7 +180,8 @@ export const EditRecipeScreen = ({ route }: any) => {
         description: description.trim() || null,
         prep_time: parseInt(prepTime),
         servings: parseInt(servings),
-        ...dietFlags,
+        vegan,
+        can_be_vegan: vegan,
       });
 
       // Alte Zutaten löschen und neue speichern
@@ -383,22 +373,6 @@ export const EditRecipeScreen = ({ route }: any) => {
         </TouchableOpacity>
       </View>
 
-      {/* Diät Flags */}
-      <Text style={styles.sectionTitle}>Eigenschaften</Text>
-      <View style={styles.section}>
-        {Object.entries({
-          vegan: 'Vegan', vegetarian: 'Vegetarisch', pescetarian: 'Pescetarisch',
-          gluten_free: 'Glutenfrei', lactose_free: 'Laktosefrei', low_carb: 'Low Carb',
-          keto: 'Keto', fructose_free: 'Fruktosearm', histamine_free: 'Histaminarm',
-          diabetes_friendly: 'Diabetesgerecht', halal: 'Halal', kosher: 'Koscher',
-        }).map(([key, label]) => (
-          <View style={styles.toggleRow} key={key}>
-            <Text style={styles.toggleLabel}>{label}</Text>
-            <Switch value={dietFlags[key as keyof typeof dietFlags]} onValueChange={() => toggleDietFlag(key)} />
-          </View>
-        ))}
-      </View>
-
       <View style={{ height: 40 }} />
     </ScrollView>
   );
@@ -429,8 +403,6 @@ const styles = StyleSheet.create({
   suggestionUnit: { fontSize: 13, color: '#888' },
   addButton: { padding: 10, alignItems: 'center', borderWidth: 1, borderColor: '#eee', borderRadius: 8, borderStyle: 'dashed', marginTop: 4 },
   addButtonText: { fontSize: 14, color: '#888' },
-  toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 0.5, borderBottomColor: '#eee' },
-  toggleLabel: { fontSize: 15, color: '#333' },
   imageUploadButton: { height: 180, borderWidth: 1, borderColor: '#eee', borderRadius: 8, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   imageUploadText: { fontSize: 16, color: '#888' },
   previewImage: { width: '100%', height: '100%' },

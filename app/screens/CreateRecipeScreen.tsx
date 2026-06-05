@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, Switch, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, Image } from 'react-native';
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useNavigation } from '@react-navigation/native';
@@ -33,14 +33,6 @@ export const CreateRecipeScreen = () => {
   // Index der aktiven Zutat/Utensil für Autocomplete
   const [activeIngredientIndex, setActiveIngredientIndex] = useState<number | null>(null);
   const [activeUtensilIndex, setActiveUtensilIndex] = useState<number | null>(null);
-
-  // Diät Präferenzen des Rezepts
-  const [dietFlags, setDietFlags] = useState({
-    vegan: false, vegetarian: false, pescetarian: false,
-    gluten_free: false, lactose_free: false, low_carb: false,
-    keto: false, fructose_free: false, histamine_free: false,
-    diabetes_friendly: false, halal: false, kosher: false,
-  });
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -93,7 +85,6 @@ export const CreateRecipeScreen = () => {
 
   const addUtensil = () => setUtensils([...utensils, { ...EMPTY_UTENSIL }]);
   const removeUtensil = (index: number) => setUtensils(utensils.filter((_, i) => i !== index));
-  const toggleDietFlag = (key: string) => setDietFlags(prev => ({ ...prev, [key]: !prev[key as keyof typeof prev] }));
 
   // Fehlende Zutat melden
   const reportMissingIngredient = async (name: string) => {
@@ -109,6 +100,8 @@ export const CreateRecipeScreen = () => {
     if (!prepTime || isNaN(parseInt(prepTime))) { setError('Bitte eine gültige Zubereitungszeit eingeben'); return; }
 
     const validIngredients = ingredients.filter(i => i.name.trim());
+    // vegan = alle Zutaten sind vegan
+    const vegan = validIngredients.length > 0 && validIngredients.every(i => i.is_vegan);
 
     try {
       setSaving(true);
@@ -127,7 +120,8 @@ export const CreateRecipeScreen = () => {
           servings: parseInt(servings),
           created_by: user.id,
           image_url: null,
-          ...dietFlags,
+          vegan,
+          can_be_vegan: vegan,
         })
         .select()
         .single();
@@ -138,7 +132,8 @@ export const CreateRecipeScreen = () => {
       await supabase.from('recipe_versions').insert({
         recipe_id: recipe.id, version_number: 1,
         title: title.trim(), description: description.trim() || null,
-        prep_time: parseInt(prepTime), servings: parseInt(servings), ...dietFlags,
+        prep_time: parseInt(prepTime), servings: parseInt(servings),
+        vegan, can_be_vegan: vegan,
       });
 
       // Zutaten speichern
@@ -315,22 +310,6 @@ export const CreateRecipeScreen = () => {
         </TouchableOpacity>
       </View>
 
-      {/* Diät Flags */}
-      <Text style={styles.sectionTitle}>Eigenschaften</Text>
-      <View style={styles.section}>
-        {Object.entries({
-          vegan: 'Vegan', vegetarian: 'Vegetarisch', pescetarian: 'Pescetarisch',
-          gluten_free: 'Glutenfrei', lactose_free: 'Laktosefrei', low_carb: 'Low Carb',
-          keto: 'Keto', fructose_free: 'Fruktosearm', histamine_free: 'Histaminarm',
-          diabetes_friendly: 'Diabetesgerecht', halal: 'Halal', kosher: 'Koscher',
-        }).map(([key, label]) => (
-          <View style={styles.toggleRow} key={key}>
-            <Text style={styles.toggleLabel}>{label}</Text>
-            <Switch value={dietFlags[key as keyof typeof dietFlags]} onValueChange={() => toggleDietFlag(key)} />
-          </View>
-        ))}
-      </View>
-
       <View style={{ height: 40 }} />
     </ScrollView>
   );
@@ -365,8 +344,6 @@ const styles = StyleSheet.create({
   reportButtonText: { fontSize: 13, color: '#888', textDecorationLine: 'underline' },
   addButton: { padding: 10, alignItems: 'center', borderWidth: 1, borderColor: '#eee', borderRadius: 8, borderStyle: 'dashed', marginTop: 4 },
   addButtonText: { fontSize: 14, color: '#888' },
-  toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 0.5, borderBottomColor: '#eee' },
-  toggleLabel: { fontSize: 15, color: '#333' },
   imageUploadButton: { height: 180, borderWidth: 1, borderColor: '#eee', borderRadius: 8, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   imageUploadText: { fontSize: 16, color: '#888' },
   previewImage: { width: '100%', height: '100%' },
