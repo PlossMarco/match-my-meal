@@ -1,221 +1,150 @@
-import { View, Text, StyleSheet, TouchableOpacity, Switch, ScrollView, TextInput } from 'react-native';
-import { useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, Switch, TouchableOpacity, Linking, Alert } from 'react-native';
+import { useEffect, useState } from 'react';
+import { useNavigation } from '@react-navigation/native';
 import { supabase } from '../lib/supabase';
-import { usePreferencesContext } from '../lib/PreferencesContext';
-import { Preferences } from '../hooks/usePreferences';
-import { useHiddenRecipes } from '../hooks/useHiddenRecipes';
+import { useSettings, useTheme } from '../lib/SettingsContext';
+
+const APP_VERSION = '1.0.0';
+const FEEDBACK_EMAIL = 'feedback@rezept-app.de';
 
 export const ProfileScreen = () => {
-  // Präferenzen, Ladezustand und Funktionen aus dem globalen Context
-  const { preferences, loading, savePreferences, unhideRecipe } = usePreferencesContext();
-  
-  // Lokaler State ob die Zeitbegrenzung aktiv ist
-  // Standard: aktiv wenn max_prep_time unter 120 Minuten
-  const [limitTime, setLimitTime] = useState(preferences.max_prep_time < 120);
-  
-  // Ausgeblendete Rezepte mit Details aus useHiddenRecipes Hook
-  const { hiddenRecipes } = useHiddenRecipes();
+  const navigation = useNavigation<any>();
+  const { settings, updateSettings } = useSettings();
+  const theme = useTheme();
+  const [email, setEmail] = useState('');
 
-  // User ausloggen – App.tsx erkennt das über onAuthStateChange
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user?.email) setEmail(user.email);
+    });
+  }, []);
+
   const handleLogout = async () => {
     await supabase.auth.signOut();
   };
 
-  // Boolean Präferenz umschalten und sofort speichern
-  const togglePreference = (key: keyof Preferences) => {
-    if (typeof preferences[key] === 'boolean') {
-      savePreferences({ ...preferences, [key]: !preferences[key] });
-    }
+  const openFeedback = () => {
+    Linking.openURL(`mailto:${FEEDBACK_EMAIL}?subject=Feedback%20Rezept-App`).catch(() =>
+      Alert.alert('Fehler', `Bitte schreibe uns an ${FEEDBACK_EMAIL}.`)
+    );
   };
 
-  // Wiederverwendbare Hilfsfunktion für Toggle Zeilen
-  // Spart Code da alle Toggles gleich aussehen
-  const renderToggle = (label: string, key: keyof Preferences) => (
-    <View style={styles.row} key={key}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Switch
-        value={preferences[key] as boolean}
-        onValueChange={() => togglePreference(key)}
-      />
+  const showLegal = () => {
+    Alert.alert('Datenschutz & Impressum', 'Inhalt folgt demnächst.');
+  };
+
+  // Wiederverwendbare Zeile mit Pfeil (Navigation)
+  const navRow = (label: string, onPress: () => void, danger = false) => (
+    <TouchableOpacity
+      style={[styles.row, { borderBottomColor: theme.border }]}
+      onPress={onPress}
+      activeOpacity={0.6}
+    >
+      <Text style={[styles.rowLabel, { color: danger ? theme.destructive : theme.text }]}>{label}</Text>
+      <Text style={[styles.chevron, { color: theme.subtext }]}>›</Text>
+    </TouchableOpacity>
+  );
+
+  // Zeile mit statischem Wert (kein Pfeil)
+  const valueRow = (label: string, value: string) => (
+    <View style={[styles.row, { borderBottomColor: theme.border }]}>
+      <Text style={[styles.rowLabel, { color: theme.text }]}>{label}</Text>
+      <Text style={[styles.rowValue, { color: theme.subtext }]}>{value}</Text>
     </View>
   );
 
-  // Ladeindikator während Präferenzen geladen werden
-  if (loading) {
-    return (
-      <View style={styles.centered}>
-        <Text>Lädt...</Text>
-      </View>
-    );
-  }
+  // Zeile mit Switch
+  const toggleRow = (label: string, value: boolean, onChange: (v: boolean) => void) => (
+    <View style={[styles.row, { borderBottomColor: theme.border }]}>
+      <Text style={[styles.rowLabel, { color: theme.text }]}>{label}</Text>
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: theme.accent }} />
+    </View>
+  );
 
   return (
-    <ScrollView style={styles.container}>
-      <Text style={styles.header}>Profil</Text>
-
-      {/* Ernährungsstile */}
-      <Text style={styles.sectionTitle}>Ernährung</Text>
-      <View style={styles.section}>
-        {renderToggle('Vegan', 'vegan')}
-        {renderToggle('Vegetarisch', 'vegetarian')}
-        {renderToggle('Pescetarisch', 'pescetarian')}
-        {renderToggle('Low Carb', 'low_carb')}
-        {renderToggle('Keto', 'keto')}
+    <ScrollView style={[styles.container, { backgroundColor: theme.bg }]}>
+      {/* Header mit E-Mail */}
+      <View style={[styles.headerBlock, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Profil</Text>
+        {email ? <Text style={[styles.headerEmail, { color: theme.subtext }]}>{email}</Text> : null}
       </View>
 
-      {/* Unverträglichkeiten */}
-      <Text style={styles.sectionTitle}>Unverträglichkeiten</Text>
-      <View style={styles.section}>
-        {renderToggle('Glutenfrei', 'gluten_free')}
-        {renderToggle('Laktosefrei', 'lactose_free')}
-        {renderToggle('Fruktosearm', 'fructose_free')}
-        {renderToggle('Histaminarm', 'histamine_free')}
-        {renderToggle('Diabetesgerecht', 'diabetes_friendly')}
+      {/* Einstellungen */}
+      <Text style={[styles.sectionTitle, { color: theme.subtext }]}>Einstellungen</Text>
+      <View style={[styles.section, { backgroundColor: theme.card }]}>
+        {navRow('Ernährungseinstellungen', () => navigation.navigate('DietPreferences'))}
+        {navRow('Ausgeblendete Rezepte', () => navigation.navigate('HiddenRecipes'))}
+        {navRow('Account verwalten', () => navigation.navigate('Account'))}
       </View>
 
-      {/* Religiöse Einschränkungen */}
-      <Text style={styles.sectionTitle}>Weitere</Text>
-      <View style={styles.section}>
-        {renderToggle('Halal', 'halal')}
-        {renderToggle('Koscher', 'kosher')}
+      {/* Darstellung */}
+      <Text style={[styles.sectionTitle, { color: theme.subtext }]}>Darstellung</Text>
+      <View style={[styles.section, { backgroundColor: theme.card }]}>
+        {toggleRow('Dark Mode', settings.darkMode, v => updateSettings({ darkMode: v }))}
       </View>
 
-      {/* Zubereitungszeit Filter */}
-      <Text style={styles.sectionTitle}>Zubereitungszeit</Text>
-      <View style={styles.section}>
-        {/* Toggle ob Zeitbegrenzung aktiv ist */}
-        <View style={styles.row}>
-          <Text style={styles.rowLabel}>Zeit begrenzen</Text>
-          <Switch
-            value={limitTime}
-            onValueChange={(value) => {
-              setLimitTime(value);
-              // Bei Deaktivierung max_prep_time auf 120 setzen (= kein Filter)
-              if (!value) savePreferences({ ...preferences, max_prep_time: 120 });
-            }}
-          />
-        </View>
-        {/* Eingabefeld nur sichtbar wenn Zeitbegrenzung aktiv */}
-        {limitTime && (
-          <View style={styles.sliderRow}>
-            <Text style={styles.rowLabel}>Maximale Minuten</Text>
-            <TextInput
-              style={styles.timeInput}
-              value={String(preferences.max_prep_time)}
-              onChangeText={(value) => {
-                const num = parseInt(value);
-                // Nur speichern wenn gültige Zahl eingegeben
-                if (!isNaN(num)) savePreferences({ ...preferences, max_prep_time: num });
-              }}
-              keyboardType="numeric" // Nur Zahlentastatur anzeigen
-              maxLength={3}          // Max 3 Stellen (999 Minuten)
-            />
-          </View>
-        )}
+      {/* Benachrichtigungen */}
+      <Text style={[styles.sectionTitle, { color: theme.subtext }]}>Benachrichtigungen</Text>
+      <View style={[styles.section, { backgroundColor: theme.card }]}>
+        {toggleRow('Push-Benachrichtigungen', settings.pushNotifications, v => updateSettings({ pushNotifications: v }))}
       </View>
 
-      {/* Ausgeblendete Rezepte – nur sichtbar wenn welche vorhanden */}
-      {hiddenRecipes.length > 0 && (
-        <>
-          <Text style={styles.sectionTitle}>Ausgeblendete Rezepte</Text>
-          <View style={styles.section}>
-            {hiddenRecipes.map(recipe => (
-              <View style={styles.row} key={recipe.id}>
-                <Text style={styles.rowLabel}>{recipe.title}</Text>
-                {/* Einblenden ruft unhideRecipe aus PreferencesContext auf */}
-                <TouchableOpacity onPress={() => unhideRecipe(recipe.id)}>
-                  <Text style={styles.unhideText}>Einblenden</Text>
-                </TouchableOpacity>
-              </View>
-            ))}
-          </View>
-        </>
-      )}
+      {/* Info */}
+      <Text style={[styles.sectionTitle, { color: theme.subtext }]}>Info</Text>
+      <View style={[styles.section, { backgroundColor: theme.card }]}>
+        {valueRow('App-Version', APP_VERSION)}
+        {navRow('Feedback senden', openFeedback)}
+        {navRow('Datenschutz & Impressum', showLegal)}
+      </View>
 
-      <TouchableOpacity onPress={handleLogout} style={styles.logoutButton}>
-        <Text style={styles.logoutButtonText}>Abmelden</Text>
+      {/* Abmelden */}
+      <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+        <Text style={styles.logoutText}>Abmelden</Text>
       </TouchableOpacity>
+
+      <View style={{ height: 40 }} />
     </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f5f5f5',
+  container: { flex: 1 },
+  headerBlock: {
+    paddingHorizontal: 20,
+    paddingTop: 60,
+    paddingBottom: 20,
+    borderBottomWidth: 0.5,
   },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  header: {
-    fontSize: 28,
-    fontWeight: '500',
-    color: '#333',
-    marginTop: 60,
-    marginBottom: 24,
-    paddingHorizontal: 16,
-  },
+  headerTitle: { fontSize: 28, fontWeight: '600' },
+  headerEmail: { fontSize: 14, marginTop: 4 },
   sectionTitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '500',
-    color: '#888',
-    marginBottom: 8,
-    marginTop: 16,
-    paddingHorizontal: 16,
-    textTransform: 'uppercase', // Großbuchstaben für Sektionsüberschriften
+    textTransform: 'uppercase',
     letterSpacing: 0.5,
+    paddingHorizontal: 16,
+    marginTop: 24,
+    marginBottom: 6,
   },
-  section: {
-    backgroundColor: 'white',
-    borderRadius: 12,
-    marginHorizontal: 16,
-    overflow: 'hidden', // Verhindert dass Inhalt über abgerundete Ecken geht
-  },
+  section: { borderRadius: 12, marginHorizontal: 16, overflow: 'hidden' },
   row: {
-    flexDirection: 'row',         // Label und Toggle nebeneinander
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 0.5,       // Dünne Trennlinie zwischen Zeilen
-    borderBottomColor: '#eee',
+    paddingVertical: 14,
+    borderBottomWidth: 0.5,
   },
-  rowLabel: {
-    fontSize: 16,
-    color: '#333',
-  },
-  sliderRow: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  timeInput: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    padding: 8,
-    fontSize: 16,
-    width: 80,
-    textAlign: 'center',
-  },
-  unhideText: {
-    color: '#333',
-    fontSize: 14,
-    fontWeight: '500',
-  },
+  rowLabel: { fontSize: 16 },
+  rowValue: { fontSize: 15 },
+  chevron: { fontSize: 22, lineHeight: 24 },
   logoutButton: {
     margin: 16,
     marginTop: 32,
-    backgroundColor: '#333',
-    padding: 16,
-    borderRadius: 8,
+    padding: 14,
+    borderRadius: 10,
+    backgroundColor: '#e24b4a',
     alignItems: 'center',
-    marginBottom: 40, // Extra Abstand am Ende der ScrollView
   },
-  logoutButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '500',
-  },
+  logoutText: { color: '#fff', fontSize: 16, fontWeight: '500' },
 });

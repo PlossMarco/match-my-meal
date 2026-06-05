@@ -13,6 +13,10 @@ import { CreateRecipeScreen } from './app/screens/CreateRecipeScreen';
 import { MyRecipesScreen } from './app/screens/MyRecipesScreen';
 import { EditRecipeScreen } from './app/screens/EditRecipeScreen';
 import { RankingScreen } from './app/screens/RankingScreen';
+import { DietPreferencesScreen } from './app/screens/DietPreferencesScreen';
+import { HiddenRecipesScreen } from './app/screens/HiddenRecipesScreen';
+import { AccountScreen } from './app/screens/AccountScreen';
+import { SettingsProvider } from './app/lib/SettingsContext';
 
 // Tab Navigator für die drei Haupt-Screens nach dem Login
 const Tab = createBottomTabNavigator();
@@ -56,6 +60,7 @@ export default function App() {
   return (
     // PreferencesProvider wrapping die gesamte App
     // Macht Präferenzen und ausgeblendete Rezepte global verfügbar
+    <SettingsProvider>
     <PreferencesProvider>
       <NavigationContainer>
         {/* headerShown: false versteckt den Standard Navigation Header */}
@@ -66,6 +71,9 @@ export default function App() {
       <Stack.Screen name="RecipeDetail" component={RecipeDetailScreen} />
       <Stack.Screen name="CreateRecipe" component={CreateRecipeScreen} />
       <Stack.Screen name="EditRecipe" component={EditRecipeScreen} />
+      <Stack.Screen name="DietPreferences" component={DietPreferencesScreen} />
+      <Stack.Screen name="HiddenRecipes" component={HiddenRecipesScreen} />
+      <Stack.Screen name="Account" component={AccountScreen} />
     </>
   ) : (
     <Stack.Screen name="Login" component={LoginScreen} />
@@ -73,5 +81,6 @@ export default function App() {
 </Stack.Navigator>
       </NavigationContainer>
     </PreferencesProvider>
+    </SettingsProvider>
   );
 }

@@ -125,7 +125,6 @@ export const CreateRecipeScreen = () => {
           description: description.trim() || null,
           prep_time: parseInt(prepTime),
           servings: parseInt(servings),
-          is_user_recipe: true,
           created_by: user.id,
           image_url: null,
           ...dietFlags,

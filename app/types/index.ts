@@ -27,8 +27,7 @@ export interface Recipe {
   gluten_free: boolean;
   lactose_free: boolean;
   can_be_vegan: boolean;  // True wenn alle nicht-veganen Zutaten vegane Alternativen haben
-  is_user_recipe: boolean; // True wenn von einem User erstellt, False wenn von uns
-  created_by?: string;     // user_id des Erstellers – nur bei User-Rezepten gesetzt
+  created_by?: string;     // user_id des Erstellers – gesetzt bei User-Rezepten, null bei kuratierten
   created_at: string;
   ingredients?: Ingredient[]; // Optional – nur geladen wenn explizit angefordert
 }
