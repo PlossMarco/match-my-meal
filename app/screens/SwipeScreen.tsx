@@ -6,11 +6,13 @@ import { useSwipe } from '../hooks/useSwipe';
 import { useState, useEffect, useMemo } from 'react';
 import { usePreferencesContext } from '../lib/PreferencesContext';
 import { useNavigation } from '@react-navigation/native';
+import { useTheme } from '../lib/SettingsContext';
 
 // Bildschirmhöhe für die Kartengröße
 const { height } = Dimensions.get('window');
 
 export const SwipeScreen = () => {
+  const theme = useTheme();
   const {
     preferences,
     hiddenRecipeIds,
@@ -77,8 +79,22 @@ export const SwipeScreen = () => {
   }
 
   return (
-    <View style={styles.container}>
-      {/* Swiper füllt den vollen Container – Position der Karten bleibt korrekt */}
+    <View style={[styles.container, { backgroundColor: theme.bg }]}>
+      {/* Header in normalem Layout-Fluss – kein absolutes Positioning, kein zIndex-Problem */}
+      <View style={[styles.headerRow, { borderBottomColor: theme.border }]} pointerEvents="box-none">
+        <Text style={[styles.header, { color: theme.text }]}>Was kochst du heute?</Text>
+        <TouchableOpacity
+          style={[styles.toggleButton, { borderColor: theme.border }, hideFavorites && styles.toggleButtonActive]}
+          onPress={() => setHideFavorites(prev => !prev)}
+        >
+          <Text style={[styles.toggleButtonText, hideFavorites && styles.toggleButtonTextActive]}>
+            {hideFavorites ? '★' : '☆'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Swiper-Bereich füllt den verbleibenden Platz */}
+      <View style={{ flex: 1 }}>
       <Swiper
         key={swiperKey}
         cards={recipes}
@@ -99,23 +115,34 @@ export const SwipeScreen = () => {
             <View style={styles.cardContent}>
               <Text style={styles.title}>{recipe.title}</Text>
               <View style={styles.tags}>
-                {/* Zubereitungszeit immer anzeigen */}
                 <View style={styles.tag}>
                   <Text style={styles.tagText}>⏱ {recipe.prep_time} Min</Text>
                 </View>
-                {/* Vegan Badge */}
                 {recipe.vegan && (
                   <View style={[styles.tag, styles.tagGreen]}>
                     <Text style={styles.tagText}>🌱 Vegan</Text>
                   </View>
                 )}
-                {/* Vegetarisch Badge – nur wenn vegetarisch aber nicht vegan */}
                 {recipe.vegetarian && !recipe.vegan && (
                   <View style={[styles.tag, styles.tagGreen]}>
                     <Text style={styles.tagText}>🥗 Vegetarisch</Text>
                   </View>
                 )}
+                {recipe.high_protein && (
+                  <View style={[styles.tag, styles.tagBlue]}>
+                    <Text style={styles.tagText}>💪 Eiweißreich</Text>
+                  </View>
+                )}
               </View>
+              {(recipe.high_sat_fat || recipe.high_sugar || recipe.high_sodium || recipe.ultra_processed || recipe.high_calorie) && (
+                <View style={styles.warnings}>
+                  {recipe.high_sat_fat    && <View style={styles.warning}><Text style={styles.warningText}>Viel ges. Fette</Text></View>}
+                  {recipe.high_sugar      && <View style={styles.warning}><Text style={styles.warningText}>Viel Zucker</Text></View>}
+                  {recipe.high_sodium     && <View style={styles.warning}><Text style={styles.warningText}>Viel Salz</Text></View>}
+                  {recipe.ultra_processed && <View style={styles.warning}><Text style={styles.warningText}>Stark verarbeitet</Text></View>}
+                  {recipe.high_calorie    && <View style={styles.warning}><Text style={styles.warningText}>Kalorienreich</Text></View>}
+                </View>
+              )}
             </View>
           </TouchableOpacity>
         )}
@@ -181,18 +208,6 @@ export const SwipeScreen = () => {
           </View>
         </View>
       </Modal>
-
-      {/* Header nach Swiper und Modal im JSX → liegt automatisch darüber im Render-Stack */}
-      <View style={styles.headerRow}>
-        <Text style={styles.header}>Was kochst du heute?</Text>
-        <TouchableOpacity
-          style={[styles.toggleButton, hideFavorites && styles.toggleButtonActive]}
-          onPress={() => setHideFavorites(prev => !prev)}
-        >
-          <Text style={[styles.toggleButtonText, hideFavorites && styles.toggleButtonTextActive]}>
-            {hideFavorites ? '★' : '☆'}
-          </Text>
-        </TouchableOpacity>
       </View>
     </View>
   );
@@ -213,17 +228,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerRow: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
     paddingTop: 60,
-    paddingBottom: 10,
+    paddingBottom: 12,
     paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 10, // Android: über den Swiper-Karten (elevation: 5)
+    borderBottomWidth: 0.5,
   },
   header: {
     fontSize: 22,
@@ -286,9 +297,30 @@ const styles = StyleSheet.create({
   tagGreen: {
     backgroundColor: '#e8f5e9',
   },
+  tagBlue: {
+    backgroundColor: '#e3f2fd',
+  },
   tagText: {
     fontSize: 13,
     color: '#555',
+  },
+  warnings: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 8,
+  },
+  warning: {
+    backgroundColor: '#fff3e0',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#ffcc80',
+  },
+  warningText: {
+    fontSize: 11,
+    color: '#e65100',
   },
   modalOverlay: {
     flex: 1,

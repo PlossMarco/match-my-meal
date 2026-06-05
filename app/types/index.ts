@@ -26,8 +26,18 @@ export interface Recipe {
   vegetarian: boolean;
   gluten_free: boolean;
   lactose_free: boolean;
-  can_be_vegan: boolean;  // True wenn alle nicht-veganen Zutaten vegane Alternativen haben
-  created_by?: string;     // user_id des Erstellers – gesetzt bei User-Rezepten, null bei kuratierten
+  can_be_vegan: boolean;
+  // Positive Nährwert-Eigenschaften (aus Zutaten berechnet)
+  high_protein: boolean;
+  high_fiber: boolean;
+  anti_inflammatory: boolean;
+  // Warnhinweise (aus Zutaten berechnet)
+  high_sat_fat: boolean;
+  high_sugar: boolean;
+  high_sodium: boolean;
+  ultra_processed: boolean;
+  high_calorie: boolean;
+  created_by?: string;
   created_at: string;
   ingredients?: Ingredient[]; // Optional – nur geladen wenn explizit angefordert
 }
@@ -39,8 +49,17 @@ export interface Ingredient {
   name: string;
   amount?: number;        // Optional – manche Zutaten haben keine genaue Menge (z.B. "Salz")
   unit?: string;          // Optional – z.B. "g", "ml", "EL"
-  is_vegan: boolean;      // Wichtig für die vegane Alternativ-Logik
-  is_required: boolean;   // False = kann weggelassen werden
+  is_vegan: boolean;
+  // Nährwert-Flags – vom Admin in ingredient_suggestions gepflegt
+  high_protein: boolean;
+  high_fiber: boolean;
+  anti_inflammatory: boolean;
+  high_sat_fat: boolean;
+  high_sugar: boolean;
+  high_sodium: boolean;
+  ultra_processed: boolean;
+  high_calorie: boolean;
+  is_required: boolean;
   sort_order: number;     // Reihenfolge der Zutaten in der Anzeige
   alternatives?: IngredientAlternative[]; // Optional – nur geladen wenn angefordert
 }

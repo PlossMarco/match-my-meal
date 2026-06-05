@@ -11,14 +11,18 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { useRanking, RankedRecipe } from '../hooks/useRanking';
 
-type Category = 'alle' | 'vegan' | 'vegetarisch' | 'glutenfrei' | 'newcomer';
+type Category = 'alle' | 'vegan' | 'vegetarisch' | 'glutenfrei' | 'newcomer'
+  | 'high_protein' | 'high_fiber' | 'anti_inflammatory';
 
 const CATEGORIES: { key: Category; label: string }[] = [
-  { key: 'alle', label: 'Alle' },
-  { key: 'vegan', label: '🌱 Vegan' },
-  { key: 'vegetarisch', label: '🥗 Vegetarisch' },
-  { key: 'glutenfrei', label: '🌾 Glutenfrei' },
-  { key: 'newcomer', label: '✨ Newcomer' },
+  { key: 'alle',             label: 'Alle' },
+  { key: 'vegan',            label: '🌱 Vegan' },
+  { key: 'vegetarisch',      label: '🥗 Vegetarisch' },
+  { key: 'glutenfrei',       label: '🌾 Glutenfrei' },
+  { key: 'high_protein',     label: '💪 Eiweißreich' },
+  { key: 'high_fiber',       label: '🫘 Ballaststoffreich' },
+  { key: 'anti_inflammatory',label: '🫚 Antientzündlich' },
+  { key: 'newcomer',         label: '✨ Newcomer' },
 ];
 
 const THREE_MONTHS_MS = 90 * 24 * 60 * 60 * 1000;
@@ -41,6 +45,9 @@ export const RankingScreen = () => {
       if (category === 'vegan') return r.vegan;
       if (category === 'vegetarisch') return r.vegetarian;
       if (category === 'glutenfrei') return r.gluten_free;
+      if (category === 'high_protein') return r.high_protein;
+      if (category === 'high_fiber') return r.high_fiber;
+      if (category === 'anti_inflammatory') return r.anti_inflammatory;
       if (category === 'newcomer') return now - new Date(r.created_at).getTime() <= THREE_MONTHS_MS;
       return true;
     });

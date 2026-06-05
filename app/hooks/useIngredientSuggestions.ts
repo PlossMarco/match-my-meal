@@ -8,7 +8,15 @@ export interface IngredientSuggestion {
   name: string;
   unit_suggestion: string | null;
   is_vegan: boolean;
-  is_category: boolean; // true = Oberbegriff z.B. "Vegane Milch", false = spezifische Zutat z.B. "Hafermilch"
+  is_category: boolean;
+  high_protein: boolean;
+  high_fiber: boolean;
+  anti_inflammatory: boolean;
+  high_sat_fat: boolean;
+  high_sugar: boolean;
+  high_sodium: boolean;
+  ultra_processed: boolean;
+  high_calorie: boolean;
 }
 
 export const useIngredientSuggestions = () => {

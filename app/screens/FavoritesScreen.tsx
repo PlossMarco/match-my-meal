@@ -2,72 +2,61 @@ import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity }
 import { useFavorites } from '../hooks/useFavorites';
 import { Recipe } from '../types';
 import { useNavigation } from '@react-navigation/native';
+import { useTheme } from '../lib/SettingsContext';
 
 export const FavoritesScreen = () => {
-  // Favoriten, Ladezustand und Fehler aus dem Hook holen
   const { favorites, loading, error } = useFavorites();
-
-  // Navigation Hook – für Weiterleitung zum Detail Screen
   const navigation = useNavigation<any>();
+  const theme = useTheme();
 
-  // Ladeindikator während Favoriten geladen werden
   if (loading) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#333" />
+      <View style={[styles.centered, { backgroundColor: theme.bg }]}>
+        <ActivityIndicator size="large" color={theme.text} />
       </View>
     );
   }
 
-  // Fehlermeldung wenn Laden fehlgeschlagen
   if (error) {
     return (
-      <View style={styles.centered}>
+      <View style={[styles.centered, { backgroundColor: theme.bg }]}>
         <Text style={styles.errorText}>{error}</Text>
       </View>
     );
   }
 
-  // Leerer Zustand wenn noch keine Rezepte geliked wurden
   if (favorites.length === 0) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.emptyText}>Noch keine Favoriten</Text>
-        <Text style={styles.emptySubtext}>Swipe Rezepte nach rechts um sie hier zu speichern</Text>
+      <View style={[styles.centered, { backgroundColor: theme.bg }]}>
+        <Text style={[styles.emptyText, { color: theme.text }]}>Noch keine Favoriten</Text>
+        <Text style={[styles.emptySubtext, { color: theme.subtext }]}>Swipe Rezepte nach rechts um sie hier zu speichern</Text>
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.header}>Meine Favoriten</Text>
-
-      {/* FlatList ist performanter als ScrollView bei langen Listen
-          da nur sichtbare Elemente gerendert werden */}
+    <View style={[styles.container, { backgroundColor: theme.bg }]}>
+      <Text style={[styles.header, { color: theme.text }]}>Meine Favoriten</Text>
       <FlatList
         data={favorites}
-        keyExtractor={(item: Recipe) => item.id} // Eindeutiger Key für React
+        keyExtractor={(item: Recipe) => item.id}
         renderItem={({ item }) => (
-          // TouchableOpacity macht die Karte antippbar – öffnet Detail Screen
           <TouchableOpacity
-            style={styles.card}
+            style={[styles.card, { backgroundColor: theme.card }]}
             onPress={() => navigation.navigate('RecipeDetail', { recipeId: item.id })}
             activeOpacity={0.7}
           >
             <View style={styles.cardContent}>
-              <Text style={styles.title}>{item.title}</Text>
+              <Text style={[styles.title, { color: theme.text }]}>{item.title}</Text>
               <View style={styles.tags}>
-                {/* Zubereitungszeit immer anzeigen */}
-                <View style={styles.tag}>
-                  <Text style={styles.tagText}>⏱ {item.prep_time} Min</Text>
+                <View style={[styles.tag, { backgroundColor: theme.bg }]}>
+                  <Text style={[styles.tagText, { color: theme.subtext }]}>⏱ {item.prep_time} Min</Text>
                 </View>
-                {/* Vegan Badge – nur wenn Rezept vegan ist */}
                 {item.vegan && (
                   <View style={[styles.tag, styles.tagGreen]}>
                     <Text style={styles.tagText}>🌱 Vegan</Text>
                   </View>
                 )}
-                {/* Vegetarisch Badge – nur wenn vegetarisch aber nicht vegan */}
                 {item.vegetarian && !item.vegan && (
                   <View style={[styles.tag, styles.tagGreen]}>
                     <Text style={styles.tagText}>🥗 Vegetarisch</Text>
@@ -83,73 +72,31 @@ export const FavoritesScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f5f5f5',
-  },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
+  container: { flex: 1 },
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   header: {
     fontSize: 22,
     fontWeight: '500',
-    color: '#333',
     textAlign: 'center',
     marginTop: 60,
     marginBottom: 16,
   },
-  errorText: {
-    fontSize: 16,
-    color: '#e24b4a',
-  },
-  emptyText: {
-    fontSize: 18,
-    fontWeight: '500',
-    color: '#333',
-    marginBottom: 8,
-  },
-  emptySubtext: {
-    fontSize: 14,
-    color: '#888',
-    textAlign: 'center',
-  },
+  errorText: { fontSize: 16, color: '#e24b4a' },
+  emptyText: { fontSize: 18, fontWeight: '500', marginBottom: 8 },
+  emptySubtext: { fontSize: 14, textAlign: 'center' },
   card: {
-    backgroundColor: 'white',
     borderRadius: 12,
     marginHorizontal: 16,
     marginBottom: 12,
     shadowColor: '#000',
     shadowOpacity: 0.05,
     shadowRadius: 8,
-    elevation: 2, // Android Schatten
+    elevation: 2,
   },
-  cardContent: {
-    padding: 16,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '500',
-    color: '#333',
-    marginBottom: 8,
-  },
-  tags: {
-    flexDirection: 'row', // Tags nebeneinander
-    gap: 8,
-  },
-  tag: {
-    backgroundColor: '#f0f0f0',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 20, // Pill Form
-  },
-  tagGreen: {
-    backgroundColor: '#e8f5e9', // Grüner Hintergrund für vegan/vegetarisch
-  },
-  tagText: {
-    fontSize: 12,
-    color: '#555',
-  },
+  cardContent: { padding: 16 },
+  title: { fontSize: 18, fontWeight: '500', marginBottom: 8 },
+  tags: { flexDirection: 'row', gap: 8 },
+  tag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
+  tagGreen: { backgroundColor: '#e8f5e9' },
+  tagText: { fontSize: 12, color: '#555' },
 });

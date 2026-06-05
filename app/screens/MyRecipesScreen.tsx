@@ -1,15 +1,16 @@
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';import { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
+import { useState, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { Recipe } from '../types';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-
+import { useTheme } from '../lib/SettingsContext';
 
 export const MyRecipesScreen = () => {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loading, setLoading] = useState(true);
   const navigation = useNavigation<any>();
+  const theme = useTheme();
 
-  // Neu laden wenn Screen fokussiert wird – damit nach Bearbeiten die Liste aktuell ist
   useFocusEffect(
     useCallback(() => {
       loadMyRecipes();
@@ -37,80 +38,73 @@ export const MyRecipesScreen = () => {
     }
   };
 
-  const deleteRecipe = async (recipeId: string, title: string) => {
-  // Bestätigung abfragen bevor gelöscht wird
-  Alert.alert(
-    'Rezept löschen',
-    `Möchtest du "${title}" wirklich löschen? Das kann nicht rückgängig gemacht werden.`,
-    [
-      { text: 'Abbrechen', style: 'cancel' },
-      {
-        text: 'Löschen',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            const { error } = await supabase
-              .from('recipes')
-              .delete()
-              .eq('id', recipeId);
-
-            if (error) throw error;
-            setRecipes(prev => prev.filter(r => r.id !== recipeId));
-          } catch (err) {
-            console.error(err);
-          }
+  const deleteRecipe = (recipeId: string, title: string) => {
+    Alert.alert(
+      'Rezept löschen',
+      `Möchtest du "${title}" wirklich löschen? Das kann nicht rückgängig gemacht werden.`,
+      [
+        { text: 'Abbrechen', style: 'cancel' },
+        {
+          text: 'Löschen',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const { error } = await supabase.from('recipes').delete().eq('id', recipeId);
+              if (error) throw error;
+              setRecipes(prev => prev.filter(r => r.id !== recipeId));
+            } catch (err) {
+              console.error(err);
+            }
+          },
         },
-      },
-    ]
-  );
-};
+      ]
+    );
+  };
 
   if (loading) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#333" />
+      <View style={[styles.centered, { backgroundColor: theme.bg }]}>
+        <ActivityIndicator size="large" color={theme.text} />
       </View>
     );
   }
 
   if (recipes.length === 0) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.emptyText}>Noch keine eigenen Rezepte</Text>
-        <Text style={styles.emptySubtext}>Erstelle dein erstes Rezept im Erstellen Tab</Text>
+      <View style={[styles.centered, { backgroundColor: theme.bg }]}>
+        <Text style={[styles.emptyText, { color: theme.text }]}>Noch keine eigenen Rezepte</Text>
+        <Text style={[styles.emptySubtext, { color: theme.subtext }]}>Erstelle dein erstes Rezept im Erstellen Tab</Text>
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.header}>Meine Rezepte</Text>
+    <View style={[styles.container, { backgroundColor: theme.bg }]}>
+      <Text style={[styles.header, { color: theme.text }]}>Meine Rezepte</Text>
       <FlatList
         data={recipes}
         keyExtractor={(item: Recipe) => item.id}
         renderItem={({ item }) => (
-          <View style={styles.card}>
+          <View style={[styles.card, { backgroundColor: theme.card }]}>
             <TouchableOpacity
               style={styles.cardContent}
               onPress={() => navigation.navigate('RecipeDetail', { recipeId: item.id })}
             >
-              <Text style={styles.title}>{item.title}</Text>
-              <Text style={styles.prepTime}>⏱ {item.prep_time} Min</Text>
+              <Text style={[styles.title, { color: theme.text }]}>{item.title}</Text>
+              <Text style={[styles.prepTime, { color: theme.subtext }]}>⏱ {item.prep_time} Min</Text>
             </TouchableOpacity>
-            <View style={styles.actions}>
-              {/* Bearbeiten Button */}
+            <View style={[styles.actions, { borderTopColor: theme.border }]}>
               <TouchableOpacity
-                style={styles.editButton}
+                style={[styles.actionButton, { borderRightColor: theme.border }]}
                 onPress={() => navigation.navigate('EditRecipe', { recipeId: item.id })}
               >
-                <Text style={styles.editButtonText}>Bearbeiten</Text>
+                <Text style={[styles.editText, { color: theme.text }]}>Bearbeiten</Text>
               </TouchableOpacity>
-              {/* Löschen Button */}
               <TouchableOpacity
-                style={styles.deleteButton}
+                style={styles.actionButton}
                 onPress={() => deleteRecipe(item.id, item.title)}
               >
-                <Text style={styles.deleteButtonText}>Löschen</Text>
+                <Text style={styles.deleteText}>Löschen</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -121,37 +115,18 @@ export const MyRecipesScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f5f5f5',
-  },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
+  container: { flex: 1 },
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   header: {
     fontSize: 22,
     fontWeight: '500',
-    color: '#333',
     textAlign: 'center',
     marginTop: 60,
     marginBottom: 16,
   },
-  emptyText: {
-    fontSize: 18,
-    fontWeight: '500',
-    color: '#333',
-    marginBottom: 8,
-  },
-  emptySubtext: {
-    fontSize: 14,
-    color: '#888',
-    textAlign: 'center',
-  },
+  emptyText: { fontSize: 18, fontWeight: '500', marginBottom: 8 },
+  emptySubtext: { fontSize: 14, textAlign: 'center' },
   card: {
-    backgroundColor: 'white',
     borderRadius: 12,
     marginHorizontal: 16,
     marginBottom: 12,
@@ -161,44 +136,11 @@ const styles = StyleSheet.create({
     elevation: 2,
     overflow: 'hidden',
   },
-  cardContent: {
-    padding: 16,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '500',
-    color: '#333',
-    marginBottom: 4,
-  },
-  prepTime: {
-    fontSize: 14,
-    color: '#888',
-  },
-  actions: {
-    flexDirection: 'row',
-    borderTopWidth: 0.5,
-    borderTopColor: '#eee',
-  },
-  editButton: {
-    flex: 1,
-    padding: 12,
-    alignItems: 'center',
-    borderRightWidth: 0.5,
-    borderRightColor: '#eee',
-  },
-  editButtonText: {
-    fontSize: 14,
-    color: '#333',
-    fontWeight: '500',
-  },
-  deleteButton: {
-    flex: 1,
-    padding: 12,
-    alignItems: 'center',
-  },
-  deleteButtonText: {
-    fontSize: 14,
-    color: '#e24b4a',
-    fontWeight: '500',
-  },
+  cardContent: { padding: 16 },
+  title: { fontSize: 18, fontWeight: '500', marginBottom: 4 },
+  prepTime: { fontSize: 14 },
+  actions: { flexDirection: 'row', borderTopWidth: 0.5 },
+  actionButton: { flex: 1, padding: 12, alignItems: 'center', borderRightWidth: 0.5 },
+  editText: { fontSize: 14, fontWeight: '500' },
+  deleteText: { fontSize: 14, color: '#e24b4a', fontWeight: '500' },
 });
