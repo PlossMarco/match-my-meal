@@ -3,15 +3,13 @@ import Swiper from 'react-native-deck-swiper';
 import { useRecipes } from '../hooks/useRecipes';
 import { Recipe } from '../types';
 import { useSwipe } from '../hooks/useSwipe';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { usePreferencesContext } from '../lib/PreferencesContext';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../lib/SettingsContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-
 const { height: WINDOW_HEIGHT } = Dimensions.get('window');
-
 const CARD_HEIGHT = WINDOW_HEIGHT * 0.6;
 
 export const SwipeScreen = () => {
@@ -21,44 +19,69 @@ export const SwipeScreen = () => {
   const cardMargin = swiperAreaHeight > 0
     ? Math.max(0, Math.floor((swiperAreaHeight - CARD_HEIGHT) / 2))
     : 20;
+
   const {
     preferences,
     hiddenRecipeIds,
     hideRecipe: hideRecipeInContext,
-    favoriteRecipeIds,
     addFavoriteRecipeId,
   } = usePreferencesContext();
 
-  const [hideFavorites, setHideFavorites] = useState(false);
-
-  // Wenn Toggle aktiv: Favoriten-IDs zur Ausblend-Liste hinzufügen
-  const exclusionIds = useMemo(
-    () => hideFavorites ? [...hiddenRecipeIds, ...favoriteRecipeIds] : hiddenRecipeIds,
-    [hideFavorites, hiddenRecipeIds, favoriteRecipeIds],
-  );
-
-  const { recipes, loading, error, reload } = useRecipes(preferences, exclusionIds);
-
+  const { recipes, loading, error, reload } = useRecipes(preferences, hiddenRecipeIds);
   const { handleSwipe, showHidePrompt, hideRecipe, dismissPrompt } = useSwipe(
     hideRecipeInContext,
     addFavoriteRecipeId,
   );
 
-  // Key für den Swiper – bei Änderung wird der Swiper komplett neu erstellt
-  const [swiperKey, setSwiperKey] = useState(0);
-
-  // Navigation Hook – für Weiterleitung zum Detail Screen
   const navigation = useNavigation<any>();
 
-  // Wenn swiperKey sich ändert (alle Karten geswiped) Rezepte neu laden
-  // swiperKey > 0 verhindert unnötigen Reload beim ersten Laden
-  useEffect(() => {
-    if (swiperKey > 0) {
-      reload(true); // true = kein Ladeindikator beim Reload
-    }
-  }, [swiperKey]);
+  // swiperKey: remountet den Swiper (bei Button-Press oder alle Karten geswiped)
+  const [swiperKey, setSwiperKey] = useState(0);
+  // cardStartIndex: ab welcher Karte der Swiper startet (nach Button-Press)
+  const [cardStartIndex, setCardStartIndex] = useState(0);
+  // currentIndexRef: aktueller Index der obersten Karte (Ref = kein Re-render nötig)
+  const currentIndexRef = useRef(0);
 
-  // Ladeindikator beim ersten Laden
+  // Nach Reload neues recipes-Array → von vorne starten
+  useEffect(() => {
+    setCardStartIndex(0);
+    currentIndexRef.current = 0;
+  }, [recipes]);
+
+  const pressDislike = () => {
+    const idx = currentIndexRef.current;
+    if (!recipes[idx]) return;
+    handleSwipe(recipes[idx].id, 'right');
+    const next = idx + 1;
+    currentIndexRef.current = next;
+    if (next >= recipes.length) {
+      setCardStartIndex(0);
+      currentIndexRef.current = 0;
+      setSwiperKey(prev => prev + 1);
+      reload(true);
+    } else {
+      setCardStartIndex(next);
+      setSwiperKey(prev => prev + 1);
+    }
+  };
+
+  const pressLike = () => {
+    const idx = currentIndexRef.current;
+    if (!recipes[idx]) return;
+    handleSwipe(recipes[idx].id, 'left');
+    const next = idx + 1;
+    currentIndexRef.current = next;
+    if (next >= recipes.length) {
+      setCardStartIndex(0);
+      currentIndexRef.current = 0;
+      setSwiperKey(prev => prev + 1);
+      reload(true);
+    } else {
+      setCardStartIndex(next);
+      setSwiperKey(prev => prev + 1);
+    }
+  };
+
   if (loading) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.bg }]}>
@@ -68,7 +91,6 @@ export const SwipeScreen = () => {
     );
   }
 
-  // Fehlermeldung wenn Laden fehlgeschlagen
   if (error) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.bg }]}>
@@ -77,7 +99,6 @@ export const SwipeScreen = () => {
     );
   }
 
-  // Leerer Zustand wenn keine Rezepte den Filtern entsprechen
   if (recipes.length === 0) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.bg }]}>
@@ -88,121 +109,134 @@ export const SwipeScreen = () => {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
-      {/* Header in normalem Flow – VOR dem Swiper */}
       <View
         style={[styles.headerRow, { borderBottomColor: theme.border, paddingTop: insets.top + 4 }]}
         pointerEvents="box-none"
       >
         <Text style={[styles.header, { color: theme.text }]}>Was kochst du heute?</Text>
+      </View>
+
+      <View style={{ flex: 1, overflow: 'hidden' }} onLayout={e => setSwiperAreaHeight(e.nativeEvent.layout.height)}>
+        <Swiper
+          containerStyle={{ position: 'relative', flex: 1 }}
+          key={swiperKey}
+          cards={recipes}
+          cardIndex={cardStartIndex}
+          renderCard={(recipe: Recipe) => (
+            <TouchableOpacity
+              style={styles.card}
+              onPress={() => navigation.navigate('RecipeDetail', { recipeId: recipe.id })}
+              activeOpacity={0.95}
+            >
+              {recipe.image_url ? (
+                <Image source={{ uri: recipe.image_url }} style={styles.cardImage} />
+              ) : (
+                <View style={styles.imagePlaceholder}>
+                  <Text style={styles.emoji}>🍽️</Text>
+                </View>
+              )}
+              <View style={styles.cardContent}>
+                <Text style={styles.title}>{recipe.title}</Text>
+                <View style={styles.tags}>
+                  <View style={styles.tag}>
+                    <Text style={styles.tagText}>⏱ {recipe.prep_time} Min</Text>
+                  </View>
+                  {recipe.vegan && (
+                    <View style={[styles.tag, styles.tagGreen]}>
+                      <Text style={styles.tagText}>🌱 Vegan</Text>
+                    </View>
+                  )}
+                  {recipe.vegetarian && !recipe.vegan && (
+                    <View style={[styles.tag, styles.tagGreen]}>
+                      <Text style={styles.tagText}>🥗 Vegetarisch</Text>
+                    </View>
+                  )}
+                  {recipe.high_protein && (
+                    <View style={[styles.tag, styles.tagBlue]}>
+                      <Text style={styles.tagText}>💪 Eiweißreich</Text>
+                    </View>
+                  )}
+                </View>
+                {(recipe.high_sat_fat || recipe.high_sugar || recipe.high_sodium || recipe.ultra_processed || recipe.high_calorie) && (
+                  <View style={styles.warnings}>
+                    {recipe.high_sat_fat    && <View style={styles.warning}><Text style={styles.warningText}>Viel ges. Fette</Text></View>}
+                    {recipe.high_sugar      && <View style={styles.warning}><Text style={styles.warningText}>Viel Zucker</Text></View>}
+                    {recipe.high_sodium     && <View style={styles.warning}><Text style={styles.warningText}>Viel Salz</Text></View>}
+                    {recipe.ultra_processed && <View style={styles.warning}><Text style={styles.warningText}>Stark verarbeitet</Text></View>}
+                    {recipe.high_calorie    && <View style={styles.warning}><Text style={styles.warningText}>Kalorienreich</Text></View>}
+                  </View>
+                )}
+              </View>
+            </TouchableOpacity>
+          )}
+          // Hinweis: Richtungen sind vertauscht wegen react-native-deck-swiper Bug
+          // onSwipedRight = nach rechts geswiped = gemocht = 'left' in DB
+          // onSwipedLeft = nach links geswiped = nicht gemocht = 'right' in DB
+          onSwipedRight={(index) => {
+            currentIndexRef.current = index + 1;
+            handleSwipe(recipes[index].id, 'left');
+          }}
+          onSwipedLeft={(index) => {
+            currentIndexRef.current = index + 1;
+            handleSwipe(recipes[index].id, 'right');
+          }}
+          onSwipedAll={() => {
+            setCardStartIndex(0);
+            currentIndexRef.current = 0;
+            setSwiperKey(prev => prev + 1);
+            reload(true);
+          }}
+          backgroundColor='transparent'
+          cardVerticalMargin={cardMargin}
+          stackSize={3}
+          overlayLabels={{
+            left: {
+              title: '👎',
+              style: {
+                label: { fontSize: 60 },
+                wrapper: {
+                  flexDirection: 'column',
+                  alignItems: 'flex-end',
+                  justifyContent: 'flex-start',
+                  marginTop: 20,
+                  marginLeft: -20,
+                },
+              },
+            },
+            right: {
+              title: '👍',
+              style: {
+                label: { fontSize: 60 },
+                wrapper: {
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
+                  justifyContent: 'flex-start',
+                  marginTop: 20,
+                  marginLeft: 20,
+                },
+              },
+            },
+          }}
+        />
+      </View>
+
+      <View style={styles.actionRow}>
         <TouchableOpacity
-          style={[styles.toggleButton, { borderColor: theme.border }, hideFavorites && styles.toggleButtonActive]}
-          onPress={() => setHideFavorites(prev => !prev)}
+          style={[styles.actionBtn, styles.dislikeBtn]}
+          onPress={pressDislike}
+          activeOpacity={0.7}
         >
-          <Text style={[styles.toggleButtonText, hideFavorites && styles.toggleButtonTextActive]}>
-            {hideFavorites ? '★' : '☆'}
-          </Text>
+          <Text style={styles.dislikeBtnText}>✕</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.actionBtn, styles.likeBtn]}
+          onPress={pressLike}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.likeBtnText}>♥</Text>
         </TouchableOpacity>
       </View>
 
-      <View style={{ flex: 1 }} onLayout={e => setSwiperAreaHeight(e.nativeEvent.layout.height)}>
-      <Swiper
-        containerStyle={{ position: 'relative', flex: 1 }}
-        key={swiperKey}
-        cards={recipes}
-        renderCard={(recipe: Recipe) => (
-          // TouchableOpacity macht die Karte antippbar – öffnet Detail Screen
-          <TouchableOpacity
-            style={styles.card}
-            onPress={() => navigation.navigate('RecipeDetail', { recipeId: recipe.id })}
-            activeOpacity={0.95} // Minimaler Opacity Effekt beim Tippen
-          >
-            {recipe.image_url ? (
-              <Image source={{ uri: recipe.image_url }} style={styles.cardImage} />
-            ) : (
-              <View style={styles.imagePlaceholder}>
-                <Text style={styles.emoji}>🍽️</Text>
-              </View>
-            )}
-            <View style={styles.cardContent}>
-              <Text style={styles.title}>{recipe.title}</Text>
-              <View style={styles.tags}>
-                <View style={styles.tag}>
-                  <Text style={styles.tagText}>⏱ {recipe.prep_time} Min</Text>
-                </View>
-                {recipe.vegan && (
-                  <View style={[styles.tag, styles.tagGreen]}>
-                    <Text style={styles.tagText}>🌱 Vegan</Text>
-                  </View>
-                )}
-                {recipe.vegetarian && !recipe.vegan && (
-                  <View style={[styles.tag, styles.tagGreen]}>
-                    <Text style={styles.tagText}>🥗 Vegetarisch</Text>
-                  </View>
-                )}
-                {recipe.high_protein && (
-                  <View style={[styles.tag, styles.tagBlue]}>
-                    <Text style={styles.tagText}>💪 Eiweißreich</Text>
-                  </View>
-                )}
-              </View>
-              {(recipe.high_sat_fat || recipe.high_sugar || recipe.high_sodium || recipe.ultra_processed || recipe.high_calorie) && (
-                <View style={styles.warnings}>
-                  {recipe.high_sat_fat    && <View style={styles.warning}><Text style={styles.warningText}>Viel ges. Fette</Text></View>}
-                  {recipe.high_sugar      && <View style={styles.warning}><Text style={styles.warningText}>Viel Zucker</Text></View>}
-                  {recipe.high_sodium     && <View style={styles.warning}><Text style={styles.warningText}>Viel Salz</Text></View>}
-                  {recipe.ultra_processed && <View style={styles.warning}><Text style={styles.warningText}>Stark verarbeitet</Text></View>}
-                  {recipe.high_calorie    && <View style={styles.warning}><Text style={styles.warningText}>Kalorienreich</Text></View>}
-                </View>
-              )}
-            </View>
-          </TouchableOpacity>
-        )}
-        // Hinweis: Richtungen sind vertauscht wegen react-native-deck-swiper Bug
-        // onSwipedRight = User hat nach rechts geswiped = gemocht = 'left' in DB
-        // onSwipedLeft = User hat nach links geswiped = nicht gemocht = 'right' in DB
-        onSwipedRight={(index) => handleSwipe(recipes[index].id, 'left')}
-        onSwipedLeft={(index) => handleSwipe(recipes[index].id, 'right')}
-        // Alle Karten geswiped – swiperKey erhöhen löst useEffect aus der reload aufruft
-        onSwipedAll={() => {
-          setSwiperKey(prev => prev + 1);
-        }}
-        backgroundColor='transparent'
-        cardVerticalMargin={cardMargin}
-        stackSize={3}  // 3 Karten gleichzeitig im Stack anzeigen
-        cardIndex={0}
-        // Overlay Labels die beim Swipen erscheinen
-        overlayLabels={{
-          left: {
-            title: '👎',
-            style: {
-              label: { fontSize: 60 },
-              wrapper: {
-                flexDirection: 'column',
-                alignItems: 'flex-end',
-                justifyContent: 'flex-start',
-                marginTop: 20,
-                marginLeft: -20,
-              },
-            },
-          },
-          right: {
-            title: '👍',
-            style: {
-              label: { fontSize: 60 },
-              wrapper: {
-                flexDirection: 'column',
-                alignItems: 'flex-start',
-                justifyContent: 'flex-start',
-                marginTop: 20,
-                marginLeft: 20,
-              },
-            },
-          },
-        }}
-      />
-      </View>
-
-      {/* Dialog zum Ausblenden nach 3x Dislike – gesteuert durch showHidePrompt State */}
       <Modal visible={showHidePrompt} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
@@ -210,11 +244,9 @@ export const SwipeScreen = () => {
             <Text style={styles.modalText}>
               Du hast dieses Rezept mehrmals abgelehnt. Möchtest du es dauerhaft ausblenden?
             </Text>
-            {/* Ja – ruft hideRecipe auf der den Context und die DB aktualisiert */}
             <TouchableOpacity style={styles.modalButton} onPress={hideRecipe}>
               <Text style={styles.modalButtonText}>Ja, ausblenden</Text>
             </TouchableOpacity>
-            {/* Nein – schließt Dialog ohne Aktion */}
             <TouchableOpacity style={styles.modalButtonSecondary} onPress={dismissPrompt}>
               <Text style={styles.modalButtonSecondaryText}>Nein, behalten</Text>
             </TouchableOpacity>
@@ -274,7 +306,7 @@ const styles = StyleSheet.create({
     shadowColor: '#000',
     shadowOpacity: 0.1,
     shadowRadius: 10,
-    elevation: 5, // Android Schatten
+    elevation: 5,
     overflow: 'hidden',
   },
   imagePlaceholder: {
@@ -303,7 +335,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#f0f0f0',
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 20, // Pill Form
+    borderRadius: 20,
   },
   tagGreen: {
     backgroundColor: '#e8f5e9',
@@ -335,7 +367,7 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)', // Halbtransparenter Hintergrund
+    backgroundColor: 'rgba(0,0,0,0.5)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
@@ -378,24 +410,34 @@ const styles = StyleSheet.create({
     color: '#888',
     fontSize: 16,
   },
-  toggleButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#ccc',
+  actionRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 48,
+    paddingTop: 4,
+    paddingBottom: 12,
+  },
+  actionBtn: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  toggleButtonActive: {
-    backgroundColor: '#333',
-    borderColor: '#333',
+  dislikeBtn: {
+    borderColor: '#e24b4a',
   },
-  toggleButtonText: {
-    fontSize: 16,
-    color: '#aaa',
+  likeBtn: {
+    borderColor: '#4caf50',
   },
-  toggleButtonTextActive: {
-    color: 'white',
+  dislikeBtnText: {
+    fontSize: 24,
+    color: '#e24b4a',
+  },
+  likeBtnText: {
+    fontSize: 24,
+    color: '#4caf50',
   },
 });

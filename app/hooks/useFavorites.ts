@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Alert } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { Recipe } from '../types';
 
@@ -67,17 +68,19 @@ export const useFavorites = () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      const { error: deleteError } = await supabase
+      const { error: deleteError, count } = await supabase
         .from('swipes')
-        .delete()
+        .delete({ count: 'exact' })
         .eq('user_id', user.id)
         .eq('recipe_id', recipeId)
         .eq('direction', 'left');
 
       if (deleteError) throw deleteError;
+      if (count === 0) throw new Error('Keine Zeilen gelöscht – DELETE-Policy in Supabase fehlt möglicherweise');
       setFavorites(prev => prev.filter(r => r.id !== recipeId));
     } catch (err) {
       console.error(err);
+      Alert.alert('Fehler', 'Favorit konnte nicht entfernt werden. Bitte versuche es erneut.');
     }
   };
 
