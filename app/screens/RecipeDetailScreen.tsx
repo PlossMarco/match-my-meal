@@ -31,6 +31,7 @@ export const RecipeDetailScreen = ({ route }: any) => {
   const [note, setNote] = useState('');
   const [noteSaved, setNoteSaved] = useState(false);
   const [alternatives, setAlternatives] = useState<Record<string, any[]>>({});
+  const [showVeganMode, setShowVeganMode] = useState(false);
 
   useEffect(() => {
     const loadRecipeDetails = async () => {
@@ -47,23 +48,51 @@ export const RecipeDetailScreen = ({ route }: any) => {
         setIngredients(ingredientsData || []);
         setUtensils(utensilsData || []);
 
-        // Vegane Alternativen für nicht-vegane Zutaten laden
+        // Vegane Alternativen global via ingredient_suggestions + Creator-Ausschlüsse laden
         if (recipeData?.can_be_vegan && !recipeData?.vegan) {
-          const nonVeganIds = (ingredientsData || [])
-            .filter((i: any) => !i.is_vegan)
-            .map((i: any) => i.id);
-          if (nonVeganIds.length > 0) {
-            const { data: altData } = await supabase
-              .from('ingredient_alternatives')
-              .select('*')
-              .in('ingredient_id', nonVeganIds)
-              .eq('is_vegan', true);
-            const map: Record<string, any[]> = {};
-            for (const a of (altData ?? [])) {
-              if (!map[a.ingredient_id]) map[a.ingredient_id] = [];
-              map[a.ingredient_id].push(a);
+          const nonVeganIngredients = (ingredientsData || []).filter((i: any) => !i.is_vegan);
+          if (nonVeganIngredients.length > 0) {
+            const names = nonVeganIngredients.map((i: any) => i.name);
+            const [{ data: suggestions }, { data: exclusions }] = await Promise.all([
+              supabase
+                .from('ingredient_suggestions')
+                .select('name, vegan_alternative_id, adaptation_quality, alternative_note')
+                .in('name', names)
+                .not('vegan_alternative_id', 'is', null),
+              supabase
+                .from('recipe_alternative_exclusions')
+                .select('ingredient_name, alternative_suggestion_id')
+                .eq('recipe_id', recipeId),
+            ]);
+            if (suggestions && suggestions.length > 0) {
+              const altIds = [...new Set(suggestions.map((s: any) => s.vegan_alternative_id as string))];
+              const { data: altSuggs } = await supabase
+                .from('ingredient_suggestions')
+                .select('id, name, unit_suggestion')
+                .in('id', altIds);
+              const altMap: Record<string, any> = {};
+              (altSuggs || []).forEach((a: any) => { altMap[a.id] = a; });
+              const excludedSet = new Set(
+                (exclusions || []).map((e: any) => `${e.ingredient_name}::${e.alternative_suggestion_id}`)
+              );
+              const map: Record<string, any[]> = {};
+              for (const s of suggestions) {
+                const alt = altMap[s.vegan_alternative_id];
+                if (!alt) continue;
+                const ing = nonVeganIngredients.find((i: any) => i.name === s.name);
+                if (!ing) continue;
+                if (!map[ing.id]) map[ing.id] = [];
+                map[ing.id].push({
+                  id: s.vegan_alternative_id,
+                  name: alt.name,
+                  unit: alt.unit_suggestion,
+                  adaptation_quality: s.adaptation_quality ?? 'good',
+                  note: s.alternative_note,
+                  excluded: excludedSet.has(`${s.name}::${s.vegan_alternative_id}`),
+                });
+              }
+              setAlternatives(map);
             }
-            setAlternatives(map);
           }
         }
 
@@ -225,57 +254,81 @@ export const RecipeDetailScreen = ({ route }: any) => {
           </>
         )}
 
-        {/* Aber vegan – nur wenn Alternativen vorhanden */}
+        {/* Vegan-Toggle + Alternativen */}
         {recipe.can_be_vegan && !recipe.vegan && Object.keys(alternatives).length > 0 && (
-          <View style={styles.veganBox}>
-            <Text style={styles.veganBoxTitle}>🌱 Kann vegan zubereitet werden</Text>
-            <Text style={[styles.veganBoxSub, { color: theme.subtext }]}>
-              Tausche diese Zutaten aus:
-            </Text>
-            {ingredients
-              .filter((i: any) => alternatives[i.id])
-              .map((ing: any) => (
-                <View key={ing.id} style={styles.veganSwap}>
-                  <View style={styles.veganRow}>
-                    <Text style={styles.veganCross}>✕</Text>
-                    <Text style={styles.veganOriginalText}>
-                      {ing.amount != null
-                        ? `${formatAmount(ing.amount, servings / (recipe.servings || 1))} `
-                        : ''}
-                      {ing.unit ? `${ing.unit} ` : ''}
-                      {ing.name}
-                    </Text>
-                  </View>
-                  {alternatives[ing.id].map((alt: any) => (
-                    <View key={alt.id} style={styles.veganRow}>
-                      <Text style={styles.veganCheck}>✓</Text>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.veganAltText, { color: theme.text }]}>
-                          {alt.amount != null
-                            ? `${formatAmount(alt.amount, servings / (recipe.servings || 1))} `
+          <>
+            <TouchableOpacity
+              style={[styles.veganToggle, showVeganMode && styles.veganToggleActive]}
+              onPress={() => setShowVeganMode(v => !v)}
+            >
+              <Text style={[styles.veganToggleLabel, { color: showVeganMode ? '#fff' : '#4A6B1E' }]}>
+                🌱 Vegan zubereiten
+              </Text>
+              <Text style={[styles.veganTogglePill, {
+                backgroundColor: showVeganMode ? 'rgba(255,255,255,0.2)' : '#c5e1a5',
+                color: showVeganMode ? '#fff' : '#4A6B1E',
+              }]}>
+                {showVeganMode ? 'AN' : 'AUS'}
+              </Text>
+            </TouchableOpacity>
+
+            {showVeganMode && (
+              <View style={styles.veganBox}>
+                <Text style={[styles.veganBoxSub, { color: theme.subtext }]}>
+                  Tausche diese Zutaten aus:
+                </Text>
+                {ingredients
+                  .filter((i: any) => alternatives[i.id])
+                  .map((ing: any) => (
+                    <View key={ing.id} style={styles.veganSwap}>
+                      <View style={styles.veganRow}>
+                        <Text style={styles.veganCross}>✕</Text>
+                        <Text style={styles.veganOriginalText}>
+                          {ing.amount != null
+                            ? `${formatAmount(ing.amount, servings / (recipe.servings || 1))} `
                             : ''}
-                          {alt.unit ? `${alt.unit} ` : ''}
-                          {alt.name}
-                          {alt.adaptation_quality !== 'perfect' && (
-                            <Text style={[styles.veganQuality, { color: theme.subtext }]}>
-                              {'  ·  '}
-                              {alt.adaptation_quality === 'good'
-                                ? 'minimaler Unterschied'
-                                : 'merklicher Unterschied'}
-                            </Text>
-                          )}
+                          {ing.unit ? `${ing.unit} ` : ''}
+                          {ing.name}
                         </Text>
-                        {alt.note ? (
-                          <Text style={[styles.veganNote, { color: theme.subtext }]}>
-                            {alt.note}
-                          </Text>
-                        ) : null}
                       </View>
+                      {alternatives[ing.id].map((alt: any) => (
+                        <View
+                          key={alt.id}
+                          style={[styles.veganAltItemRow, alt.excluded ? styles.veganAltExcluded : styles.veganAltIncluded]}
+                        >
+                          <Text style={[styles.veganCheck, { color: alt.excluded ? '#e24b4a' : '#4A6B1E' }]}>
+                            {alt.excluded ? '✕' : '✓'}
+                          </Text>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.veganAltText, {
+                              color: alt.excluded ? '#aaa' : theme.text,
+                              textDecorationLine: alt.excluded ? 'line-through' : 'none',
+                            }]}>
+                              {alt.unit ? `${alt.unit} ` : ''}
+                              {alt.name}
+                              {!alt.excluded && alt.adaptation_quality !== 'perfect' && (
+                                <Text style={[styles.veganQuality, { color: theme.subtext }]}>
+                                  {'  ·  '}
+                                  {alt.adaptation_quality === 'good'
+                                    ? 'minimaler Unterschied'
+                                    : 'merklicher Unterschied'}
+                                </Text>
+                              )}
+                            </Text>
+                            {alt.excluded && (
+                              <Text style={styles.veganExcludedNote}>Vom Ersteller nicht empfohlen</Text>
+                            )}
+                            {!alt.excluded && alt.note ? (
+                              <Text style={[styles.veganNote, { color: theme.subtext }]}>{alt.note}</Text>
+                            ) : null}
+                          </View>
+                        </View>
+                      ))}
                     </View>
                   ))}
-                </View>
-              ))}
-          </View>
+              </View>
+            )}
+          </>
         )}
 
         {utensils.length > 0 && (
@@ -455,6 +508,14 @@ const styles = StyleSheet.create({
   noteInput: { fontFamily: fonts.body, fontSize: 15, minHeight: 80, textAlignVertical: 'top', lineHeight: 22 },
   noteSaveBtn: { alignSelf: 'flex-end', borderRadius: 8, paddingHorizontal: 16, paddingVertical: 8, marginTop: 8 },
   noteSaveBtnText: { fontFamily: fonts.label, fontSize: 14 },
+  veganToggle: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    borderRadius: 12, padding: 14, marginBottom: 8, marginTop: 8,
+    borderWidth: 1, borderColor: '#c5e1a5', backgroundColor: '#f1f8e9',
+  },
+  veganToggleActive: { backgroundColor: '#4A6B1E', borderColor: '#4A6B1E' },
+  veganToggleLabel: { fontFamily: fonts.label, fontSize: 15 },
+  veganTogglePill: { fontSize: 12, fontFamily: fonts.label, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10 },
   veganBox: {
     borderRadius: 12,
     borderWidth: 1,
@@ -462,9 +523,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#f1f8e9',
     padding: 16,
     marginBottom: 24,
-    marginTop: 8,
   },
-  veganBoxTitle: { fontSize: 16, fontWeight: '600', color: '#4A6B1E', marginBottom: 4 },
   veganBoxSub: { fontSize: 13, marginBottom: 12 },
   veganSwap: {
     paddingTop: 10,
@@ -479,4 +538,8 @@ const styles = StyleSheet.create({
   veganAltText: { fontSize: 15, flex: 1 },
   veganQuality: { fontSize: 12 },
   veganNote: { fontSize: 12, fontStyle: 'italic', marginTop: 2 },
+  veganAltItemRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 4, borderRadius: 8, padding: 6 },
+  veganAltIncluded: { backgroundColor: 'rgba(165, 214, 167, 0.2)' },
+  veganAltExcluded: { backgroundColor: 'rgba(226, 75, 74, 0.06)' },
+  veganExcludedNote: { fontFamily: fonts.body, fontSize: 12, color: '#e24b4a', fontStyle: 'italic', marginTop: 2 },
 });

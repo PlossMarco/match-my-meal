@@ -31,6 +31,44 @@ export const EditRecipeScreen = ({ route }: any) => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [veganAlternatives, setVeganAlternatives] = useState<Record<string, any[]>>({});
+  const [altExclusions, setAltExclusions] = useState<Set<string>>(new Set());
+
+  const nonVeganNamesKey = ingredients
+    .filter(i => !i.is_vegan && i.name.trim())
+    .map(i => i.name.trim())
+    .sort()
+    .join(',');
+
+  useEffect(() => {
+    if (!nonVeganNamesKey) { setVeganAlternatives({}); return; }
+    const names = nonVeganNamesKey.split(',');
+    const fetchAlts = async () => {
+      const { data: suggestions } = await supabase
+        .from('ingredient_suggestions')
+        .select('name, vegan_alternative_id, adaptation_quality, alternative_note')
+        .in('name', names)
+        .not('vegan_alternative_id', 'is', null);
+      if (!suggestions || suggestions.length === 0) { setVeganAlternatives({}); return; }
+      const altIds = [...new Set(suggestions.map((s: any) => s.vegan_alternative_id as string))];
+      const { data: altSuggs } = await supabase
+        .from('ingredient_suggestions').select('id, name, unit_suggestion').in('id', altIds);
+      const altMap: Record<string, any> = {};
+      (altSuggs || []).forEach((a: any) => { altMap[a.id] = a; });
+      const result: Record<string, any[]> = {};
+      for (const s of suggestions) {
+        const alt = altMap[s.vegan_alternative_id];
+        if (!alt) continue;
+        if (!result[s.name]) result[s.name] = [];
+        result[s.name].push({
+          id: s.vegan_alternative_id, name: alt.name, unit: alt.unit_suggestion,
+          adaptation_quality: s.adaptation_quality ?? 'good', note: s.alternative_note,
+        });
+      }
+      setVeganAlternatives(result);
+    };
+    fetchAlts();
+  }, [nonVeganNamesKey]);
 
   useEffect(() => {
     const loadRecipe = async () => {
@@ -78,6 +116,14 @@ export const EditRecipeScreen = ({ route }: any) => {
           .from('recipe_versions').select('*').eq('recipe_id', recipeId).order('created_at', { ascending: false });
 
         setVersions((versionsData ?? []) as RecipeVersion[]);
+
+        const { data: exclusionsData } = await supabase
+          .from('recipe_alternative_exclusions')
+          .select('alternative_suggestion_id')
+          .eq('recipe_id', recipeId);
+        if (exclusionsData && exclusionsData.length > 0) {
+          setAltExclusions(new Set(exclusionsData.map((e: any) => e.alternative_suggestion_id as string)));
+        }
       } catch (err) {
         console.error(err);
       } finally {
@@ -165,6 +211,8 @@ export const EditRecipeScreen = ({ route }: any) => {
 
     const validIngredients = ingredients.filter(i => i.name.trim());
     const vegan = validIngredients.length > 0 && validIngredients.every(i => i.is_vegan);
+    const nonVeganNames = validIngredients.filter(i => !i.is_vegan).map(i => i.name.trim());
+    const canBeVegan = vegan || (nonVeganNames.length > 0 && nonVeganNames.every(n => (veganAlternatives[n]?.length ?? 0) > 0));
     const nutritionFlags = {
       high_protein:      validIngredients.some(i => i.high_protein),
       high_fiber:        validIngredients.some(i => i.high_fiber),
@@ -200,7 +248,7 @@ export const EditRecipeScreen = ({ route }: any) => {
         description: description.trim() || null,
         prep_time: parseInt(prepTime),
         servings: parseInt(servings),
-        vegan, can_be_vegan: vegan,
+        vegan, can_be_vegan: canBeVegan,
         ...nutritionFlags,
       }).eq('id', recipeId);
 
@@ -208,7 +256,7 @@ export const EditRecipeScreen = ({ route }: any) => {
         recipe_id: recipeId, version_number: nextVersionNumber,
         title: title.trim(), description: description.trim() || null,
         prep_time: parseInt(prepTime), servings: parseInt(servings),
-        vegan, can_be_vegan: vegan,
+        vegan, can_be_vegan: canBeVegan,
       });
 
       await supabase.from('ingredients').delete().eq('recipe_id', recipeId);
@@ -229,6 +277,21 @@ export const EditRecipeScreen = ({ route }: any) => {
             high_calorie: ingredient.high_calorie ?? false,
           }))
         );
+      }
+
+      await supabase.from('recipe_alternative_exclusions').delete().eq('recipe_id', recipeId);
+      if (canBeVegan && !vegan && altExclusions.size > 0) {
+        const exclusionRows: any[] = [];
+        for (const [ingName, alts] of Object.entries(veganAlternatives)) {
+          for (const alt of alts) {
+            if (altExclusions.has(alt.id)) {
+              exclusionRows.push({ recipe_id: recipeId, ingredient_name: ingName, alternative_suggestion_id: alt.id });
+            }
+          }
+        }
+        if (exclusionRows.length > 0) {
+          await supabase.from('recipe_alternative_exclusions').insert(exclusionRows);
+        }
       }
 
       await supabase.from('utensils').delete().eq('recipe_id', recipeId);
@@ -384,6 +447,46 @@ export const EditRecipeScreen = ({ route }: any) => {
         </TouchableOpacity>
       </View>
 
+      {Object.keys(veganAlternatives).length > 0 && (
+        <>
+          <Text style={[styles.sectionTitle, { color: theme.subtext }]}>Vegane Alternativen</Text>
+          <View style={[styles.section, { backgroundColor: theme.card }]}>
+            <Text style={[styles.altHint, { color: theme.subtext }]}>
+              Welche Tausche empfiehlst du für dein Rezept?
+            </Text>
+            {Object.entries(veganAlternatives).map(([ingredientName, alts]) => (
+              <View key={ingredientName} style={styles.altIngredientBlock}>
+                <Text style={[styles.altIngredientLabel, { color: theme.subtext }]}>{ingredientName}</Text>
+                {alts.map(alt => {
+                  const excluded = altExclusions.has(alt.id);
+                  return (
+                    <TouchableOpacity
+                      key={alt.id}
+                      style={[styles.altRow, {
+                        borderColor: excluded ? '#e24b4a' : '#4A6B1E',
+                        backgroundColor: excluded ? '#fff5f5' : '#f1f8e9',
+                      }]}
+                      onPress={() => setAltExclusions(prev => {
+                        const next = new Set(prev);
+                        if (next.has(alt.id)) next.delete(alt.id); else next.add(alt.id);
+                        return next;
+                      })}
+                    >
+                      <Text style={{ fontSize: 15, color: excluded ? '#e24b4a' : '#4A6B1E', marginRight: 8, width: 18 }}>
+                        {excluded ? '✕' : '✓'}
+                      </Text>
+                      <Text style={[styles.altRowText, { color: theme.text }]}>
+                        {alt.unit ? `${alt.unit} ` : ''}{alt.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            ))}
+          </View>
+        </>
+      )}
+
       <Text style={[styles.sectionTitle, { color: theme.subtext }]}>Utensilien</Text>
       <View style={[styles.section, { backgroundColor: theme.card }]}>
         {utensils.map((utensil, index) => (
@@ -479,6 +582,11 @@ const styles = StyleSheet.create({
   imageUploadButton: { height: 180, borderWidth: 1, borderRadius: 8, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   imageUploadText: { fontSize: 16 },
   previewImage: { width: '100%', height: '100%' },
+  altHint: { fontSize: 13, marginBottom: 12 },
+  altIngredientBlock: { marginBottom: 12 },
+  altIngredientLabel: { fontSize: 13, fontWeight: '500', marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.3 },
+  altRow: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 8, padding: 10, marginBottom: 6 },
+  altRowText: { fontSize: 14, flex: 1 },
   versionRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
   versionInfo: { flex: 1 },
   versionLabel: { fontSize: 15, fontWeight: '500' },
