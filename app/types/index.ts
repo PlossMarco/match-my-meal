@@ -111,6 +111,27 @@ export interface Profile {
   created_at: string;
 }
 
+export interface Group {
+  id: string;
+  name: string;
+  type: 'temporary' | 'permanent';
+  invite_code: string;
+  created_by: string;
+  leader_id: string;
+  selected_recipe_id?: string | null;
+  archived_at?: string | null;
+  created_at: string;
+  members?: GroupMember[];
+}
+
+export interface GroupMember {
+  group_id: string;
+  user_id: string;
+  joined_at: string;
+  suspended_at?: string | null;
+  username?: string;
+}
+
 // Gespeicherte Version eines Rezepts aus der recipe_versions Tabelle
 export interface RecipeVersion {
   id: string;

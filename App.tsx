@@ -1,3 +1,5 @@
+import React from 'react';
+import { Linking } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -6,6 +8,15 @@ import { FavoritesScreen } from './app/screens/FavoritesScreen';
 import { ProfileScreen } from './app/screens/ProfileScreen';
 import LoginScreen from './app/screens/LoginScreen';
 import { useState, useEffect } from 'react';
+import { useFonts } from 'expo-font';
+import {
+  CormorantGaramond_600SemiBold,
+} from '@expo-google-fonts/cormorant-garamond';
+import {
+  InstrumentSans_400Regular,
+  InstrumentSans_500Medium,
+  InstrumentSans_700Bold,
+} from '@expo-google-fonts/instrument-sans';
 import { supabase } from './app/lib/supabase';
 import { PreferencesProvider } from './app/lib/PreferencesContext';
 import { RecipeDetailScreen } from './app/screens/RecipeDetailScreen';
@@ -17,7 +28,15 @@ import { DietPreferencesScreen } from './app/screens/DietPreferencesScreen';
 import { HiddenRecipesScreen } from './app/screens/HiddenRecipesScreen';
 import { AccountScreen } from './app/screens/AccountScreen';
 import { CookingScreen } from './app/screens/CookingScreen';
-import { SettingsProvider } from './app/lib/SettingsContext';
+import { GroupsScreen } from './app/screens/GroupsScreen';
+import { GroupDetailScreen } from './app/screens/GroupDetailScreen';
+import { GroupSwipeScreen } from './app/screens/GroupSwipeScreen';
+import { GroupMatchesScreen } from './app/screens/GroupMatchesScreen';
+import { GroupPreferencesScreen } from './app/screens/GroupPreferencesScreen';
+import { ResetPasswordScreen } from './app/screens/ResetPasswordScreen';
+import { SettingsProvider, useTheme } from './app/lib/SettingsContext';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Tab Navigator für die drei Haupt-Screens nach dem Login
 const Tab = createBottomTabNavigator();
@@ -25,13 +44,47 @@ const Tab = createBottomTabNavigator();
 // Stack Navigator für die Login/App Trennung
 const Stack = createNativeStackNavigator();
 
-// Separate Komponente für die Tab Navigation
-// Wird als einzelner Screen im Stack Navigator registriert
+type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
+
+const TAB_ICONS: Record<string, [IoniconName, IoniconName]> = {
+  Entdecken:      ['restaurant-outline',   'restaurant'],
+  Favoriten:      ['heart-outline',        'heart'],
+  Gruppen:        ['people-outline',       'people'],
+  Ranking:        ['trophy-outline',       'trophy'],
+  Erstellen:      ['add-circle-outline',   'add-circle'],
+  'Meine Rezepte': ['book-outline',        'book'],
+  Profil:         ['person-outline',       'person'],
+};
+
 const TabNavigator = () => {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
   return (
-    <Tab.Navigator screenOptions={{ headerShown: false }}>
+    <Tab.Navigator
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarShowLabel: false,
+        tabBarIcon: ({ focused, color, size }) => {
+          const [outline, filled] = TAB_ICONS[route.name] ?? ['ellipse-outline', 'ellipse'];
+          return <Ionicons name={focused ? filled : outline} size={size} color={color} />;
+        },
+        tabBarStyle: {
+          backgroundColor: theme.card,
+          borderTopColor: theme.border,
+          borderTopWidth: 1,
+          elevation: 0,
+          shadowOpacity: 0,
+          height: 56 + insets.bottom,
+          paddingBottom: insets.bottom,
+        },
+        tabBarActiveTintColor: theme.accent,
+        tabBarInactiveTintColor: theme.subtext,
+        tabBarItemStyle: { paddingVertical: 6 },
+      })}
+    >
       <Tab.Screen name="Entdecken" component={SwipeScreen} />
       <Tab.Screen name="Favoriten" component={FavoritesScreen} />
+      <Tab.Screen name="Gruppen" component={GroupsScreen} />
       <Tab.Screen name="Ranking" component={RankingScreen} />
       <Tab.Screen name="Erstellen" component={CreateRecipeScreen} />
       <Tab.Screen name="Meine Rezepte" component={MyRecipesScreen} />
@@ -41,22 +94,46 @@ const TabNavigator = () => {
 };
 
 export default function App() {
+  const [fontsLoaded] = useFonts({
+    CormorantGaramond_600SemiBold,
+    InstrumentSans_400Regular,
+    InstrumentSans_500Medium,
+    InstrumentSans_700Bold,
+  });
+
   // Steuert ob Login Screen oder Tab Navigation angezeigt wird
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isResettingPassword, setIsResettingPassword] = useState(false);
 
   useEffect(() => {
-    // Beim Start prüfen ob noch eine aktive Session vorhanden ist
-    // Ermöglicht automatisches Einloggen nach App-Neustart
     supabase.auth.getSession().then(({ data: { session } }) => {
       setIsLoggedIn(session !== null);
     });
 
-    // Auf Auth Änderungen hören – Login, Logout, Token Refresh
-    // Wird aufgerufen wenn sich der Auth State ändert
-    supabase.auth.onAuthStateChange((_event, session) => {
-      setIsLoggedIn(session !== null);
+    supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsResettingPassword(true);
+      } else {
+        setIsResettingPassword(false);
+        setIsLoggedIn(session !== null);
+      }
     });
-  }, []); // Leeres Array = nur einmal beim App Start ausführen
+  }, []);
+
+  useEffect(() => {
+    const handleUrl = async (url: string) => {
+      const match = url.match(/[?&]code=([^&#]+)/);
+      if (match) {
+        await supabase.auth.exchangeCodeForSession(decodeURIComponent(match[1]));
+      }
+    };
+
+    Linking.getInitialURL().then(url => { if (url) handleUrl(url); });
+    const sub = Linking.addEventListener('url', ({ url }) => handleUrl(url));
+    return () => sub.remove();
+  }, []);
+
+  if (!fontsLoaded) return null;
 
   return (
     // PreferencesProvider wrapping die gesamte App
@@ -66,21 +143,27 @@ export default function App() {
       <NavigationContainer>
         {/* headerShown: false versteckt den Standard Navigation Header */}
         <Stack.Navigator screenOptions={{ headerShown: false }}>
-  {isLoggedIn ? (
-    <>
-      <Stack.Screen name="Main" component={TabNavigator} />
-      <Stack.Screen name="RecipeDetail" component={RecipeDetailScreen} />
-      <Stack.Screen name="CreateRecipe" component={CreateRecipeScreen} />
-      <Stack.Screen name="EditRecipe" component={EditRecipeScreen} />
-      <Stack.Screen name="DietPreferences" component={DietPreferencesScreen} />
-      <Stack.Screen name="HiddenRecipes" component={HiddenRecipesScreen} />
-      <Stack.Screen name="Account" component={AccountScreen} />
-      <Stack.Screen name="Cooking" component={CookingScreen} />
-    </>
-  ) : (
-    <Stack.Screen name="Login" component={LoginScreen} />
-  )}
-</Stack.Navigator>
+          {isResettingPassword ? (
+            <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
+          ) : isLoggedIn ? (
+            <>
+              <Stack.Screen name="Main" component={TabNavigator} />
+              <Stack.Screen name="RecipeDetail" component={RecipeDetailScreen} />
+              <Stack.Screen name="CreateRecipe" component={CreateRecipeScreen} />
+              <Stack.Screen name="EditRecipe" component={EditRecipeScreen} />
+              <Stack.Screen name="DietPreferences" component={DietPreferencesScreen} />
+              <Stack.Screen name="HiddenRecipes" component={HiddenRecipesScreen} />
+              <Stack.Screen name="Account" component={AccountScreen} />
+              <Stack.Screen name="Cooking" component={CookingScreen} />
+              <Stack.Screen name="GroupDetail" component={GroupDetailScreen} />
+              <Stack.Screen name="GroupSwipe" component={GroupSwipeScreen} />
+              <Stack.Screen name="GroupMatches" component={GroupMatchesScreen} />
+              <Stack.Screen name="GroupPreferences" component={GroupPreferencesScreen} />
+            </>
+          ) : (
+            <Stack.Screen name="Login" component={LoginScreen} />
+          )}
+        </Stack.Navigator>
       </NavigationContainer>
     </PreferencesProvider>
     </SettingsProvider>
