@@ -5,6 +5,12 @@ import { useNavigation } from '@react-navigation/native';
 import { useRating } from '../hooks/useRating';
 import { useTheme } from '../lib/SettingsContext';
 
+const formatAmount = (amount: number, scale: number): string => {
+  const scaled = Math.round(amount * scale * 100) / 100;
+  if (scaled % 1 === 0) return String(scaled);
+  return scaled.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+};
+
 export const RecipeDetailScreen = ({ route }: any) => {
   const { recipeId } = route.params;
   const [recipe, setRecipe] = useState<any>(null);
@@ -13,6 +19,7 @@ export const RecipeDetailScreen = ({ route }: any) => {
   const [loading, setLoading] = useState(true);
   const [isOwnRecipe, setIsOwnRecipe] = useState(false);
   const [creatorUsername, setCreatorUsername] = useState<string | null>(null);
+  const [servings, setServings] = useState(1);
 
   const navigation = useNavigation();
   const theme = useTheme();
@@ -29,6 +36,7 @@ export const RecipeDetailScreen = ({ route }: any) => {
           .from('utensils').select('*').eq('recipe_id', recipeId).order('sort_order');
 
         setRecipe(recipeData);
+        setServings(recipeData?.servings ?? 1);
         setIngredients(ingredientsData || []);
         setUtensils(utensilsData || []);
 
@@ -90,6 +98,23 @@ export const RecipeDetailScreen = ({ route }: any) => {
         )}
         <Text style={[styles.prepTime, { color: theme.subtext }]}>⏱ {recipe.prep_time} Minuten</Text>
 
+        <View style={styles.servingsRow}>
+          <Text style={[styles.servingsLabel, { color: theme.subtext }]}>Portionen</Text>
+          <TouchableOpacity
+            style={[styles.servingsBtn, { backgroundColor: theme.card }]}
+            onPress={() => setServings(s => Math.max(1, s - 1))}
+          >
+            <Text style={[styles.servingsBtnText, { color: theme.text }]}>−</Text>
+          </TouchableOpacity>
+          <Text style={[styles.servingsCount, { color: theme.text }]}>{servings}</Text>
+          <TouchableOpacity
+            style={[styles.servingsBtn, { backgroundColor: theme.card }]}
+            onPress={() => setServings(s => s + 1)}
+          >
+            <Text style={[styles.servingsBtnText, { color: theme.text }]}>+</Text>
+          </TouchableOpacity>
+        </View>
+
         {/* Warnhinweise */}
         {(recipe.high_sat_fat || recipe.high_sugar || recipe.high_sodium || recipe.ultra_processed || recipe.high_calorie) && (
           <View style={styles.warningsRow}>
@@ -144,7 +169,7 @@ export const RecipeDetailScreen = ({ route }: any) => {
               <View style={styles.listItem} key={ingredient.id}>
                 <Text style={[styles.bullet, { color: theme.subtext }]}>•</Text>
                 <Text style={[styles.listText, { color: theme.text }]}>
-                  {ingredient.amount && `${ingredient.amount} `}
+                  {ingredient.amount != null && `${formatAmount(ingredient.amount, servings / (recipe.servings || 1))} `}
                   {ingredient.unit && `${ingredient.unit} `}
                   {ingredient.name}
                 </Text>
@@ -214,4 +239,9 @@ const styles = StyleSheet.create({
   listText: { fontSize: 15, flex: 1 },
   cookButton: { borderRadius: 14, padding: 16, alignItems: 'center', marginTop: 32, marginBottom: 8 },
   cookButtonText: { fontSize: 17, fontWeight: '600' },
+  servingsRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
+  servingsLabel: { fontSize: 15, flex: 1 },
+  servingsBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  servingsBtnText: { fontSize: 20, lineHeight: 24 },
+  servingsCount: { fontSize: 18, fontWeight: '500', minWidth: 28, textAlign: 'center' },
 });
