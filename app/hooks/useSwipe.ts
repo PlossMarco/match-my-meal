@@ -11,16 +11,22 @@ export const useSwipe = (
   const [promptRecipeId, setPromptRecipeId] = useState<string | null>(null);
 
   const handleSwipe = async (recipeId: string, direction: 'left' | 'right') => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { session } } = await supabase.auth.getSession();
+    const user = session?.user;
     if (!user) return;
 
     // Hinweis: 'left' = gemocht, 'right' = nicht gemocht
     // Weil react-native-deck-swiper onSwipedRight und onSwipedLeft vertauscht hat
-    await supabase.from('swipes').insert({
-      user_id: user.id,
-      recipe_id: recipeId,
-      direction: direction,
-    });
+    // Vorhandenen Swipe entfernen (Unique-Constraint), dann neu einfügen
+    await supabase.from('swipes').delete()
+      .eq('user_id', user.id).eq('recipe_id', recipeId);
+
+    const { error: swipeError } = await supabase
+      .from('swipes').insert({ user_id: user.id, recipe_id: recipeId, direction });
+    if (swipeError) {
+      console.error('Swipe insert error:', swipeError.code, swipeError.message);
+      return;
+    }
 
     // Prüfen ob bereits ein Eintrag für dieses Rezept existiert
     const { data: existing } = await supabase

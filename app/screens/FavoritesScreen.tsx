@@ -1,12 +1,15 @@
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
 import { useFavorites } from '../hooks/useFavorites';
 import { Recipe } from '../types';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useCallback } from 'react';
 import { useTheme } from '../lib/SettingsContext';
 import { usePreferencesContext } from '../lib/PreferencesContext';
 
 export const FavoritesScreen = () => {
-  const { favorites, loading, error, removeFavorite } = useFavorites();
+  const { favorites, loading, error, removeFavorite, refresh } = useFavorites();
+
+  useFocusEffect(useCallback(() => { refresh(); }, []));
   const { removeFavoriteRecipeId } = usePreferencesContext();
   const navigation = useNavigation<any>();
   const theme = useTheme();

@@ -4,64 +4,49 @@ import { supabase } from '../lib/supabase';
 import { Recipe } from '../types';
 
 export const useFavorites = () => {
-  // Liste der gemochten Rezepte
   const [favorites, setFavorites] = useState<Recipe[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Einmalig beim Laden der Komponente ausführen
-  useEffect(() => {
-    const loadFavorites = async () => {
-      try {
-        // Eingeloggten User holen
-        const { data: { user } } = await supabase.auth.getUser();
-        
-        // Abbruch wenn kein User eingeloggt
-        if (!user) {
-          setLoading(false);
-          return;
-        }
+  const loadFavorites = async () => {
+    try {
+      setLoading(true);
+      const { data: { session } } = await supabase.auth.getSession();
+      const user = session?.user;
+      if (!user) { setLoading(false); return; }
 
-        // Alle Swipes nach links (= gemocht) des Users holen
-        // Hinweis: 'left' in der DB bedeutet nach rechts geswiped (gemocht)
-        // weil react-native-deck-swiper die Richtungen vertauscht hat
-        const { data: swipes, error: swipeError } = await supabase
-          .from('swipes')
-          .select('recipe_id')
-          .eq('user_id', user.id)
-          .eq('direction', 'left');
+      // 'left' in der DB = gemocht (react-native-deck-swiper Bug)
+      const { data: swipes, error: swipeError } = await supabase
+        .from('swipes')
+        .select('recipe_id')
+        .eq('user_id', user.id)
+        .eq('direction', 'left');
 
-        if (swipeError) throw swipeError;
-        
-        // Wenn keine Favoriten vorhanden – leere Liste setzen und beenden
-        if (!swipes || swipes.length === 0) {
-          setFavorites([]);
-          setLoading(false);
-          return;
-        }
+      if (swipeError) throw swipeError;
 
-        // Rezept IDs aus den Swipes extrahieren
-        const recipeIds = swipes.map((s: any) => s.recipe_id);
-        
-        // Rezeptdetails für alle gemochten Rezepte laden
-        const { data: recipes, error: recipeError } = await supabase
-          .from('recipes')
-          .select('*')
-          .in('id', recipeIds);
-
-        if (recipeError) throw recipeError;
-        setFavorites(recipes || []);
-      } catch (err) {
-        setError('Favoriten konnten nicht geladen werden');
-        console.error(err);
-      } finally {
-        // Loading immer beenden egal ob Erfolg oder Fehler
+      if (!swipes || swipes.length === 0) {
+        setFavorites([]);
         setLoading(false);
+        return;
       }
-    };
 
-    loadFavorites();
-  }, []); // Leeres Array = nur einmal beim ersten Laden ausführen
+      const recipeIds = swipes.map((s: any) => s.recipe_id);
+      const { data: recipes, error: recipeError } = await supabase
+        .from('recipes')
+        .select('*')
+        .in('id', recipeIds);
+
+      if (recipeError) throw recipeError;
+      setFavorites(recipes || []);
+    } catch (err) {
+      setError('Favoriten konnten nicht geladen werden');
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { loadFavorites(); }, []);
 
   const removeFavorite = async (recipeId: string) => {
     try {
@@ -84,5 +69,5 @@ export const useFavorites = () => {
     }
   };
 
-  return { favorites, loading, error, removeFavorite };
+  return { favorites, loading, error, removeFavorite, refresh: loadFavorites };
 };
