@@ -1,12 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 
+export type VersionDisplay = 'best' | 'random' | 'all';
+
 interface Settings {
   darkMode: boolean;
   pushNotifications: boolean;
+  versionDisplay: VersionDisplay;
 }
 
-const DEFAULTS: Settings = { darkMode: false, pushNotifications: true };
+const DEFAULTS: Settings = { darkMode: false, pushNotifications: true, versionDisplay: 'best' };
 const STORAGE_KEY = '@app_settings';
 
 interface SettingsContextType {

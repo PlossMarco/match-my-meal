@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
-import { Recipe } from '../types';
+import { Recipe, RecipeVersion } from '../types';
 import { Preferences } from './usePreferences';
+import { VersionDisplay } from '../lib/SettingsContext';
 
 // Efraimidis-Spirakis weighted shuffle:
 // Jedes Item bekommt key = random^(1/weight). Höheres Gewicht → tendentiell höherer Key → erscheint früher.
@@ -11,9 +12,20 @@ const weightedShuffle = (items: Recipe[], getWeight: (r: Recipe) => number): Rec
     .sort((a, b) => b.key - a.key)
     .map(({ item }) => item);
 
+const mergeVersion = (base: Recipe, v: RecipeVersion): Recipe => ({
+  ...base,
+  title: v.title,
+  description: v.description,
+  prep_time: v.prep_time,
+  servings: v.servings,
+  vegan: v.vegan,
+  can_be_vegan: v.can_be_vegan,
+});
+
 export const useRecipes = (
-  preferences?: Preferences,    // Optionale Filtereinstellungen des Users
-  hiddenRecipeIds: string[] = [] // IDs der ausgeblendeten Rezepte, Standard: leeres Array
+  preferences?: Preferences,
+  hiddenRecipeIds: string[] = [],
+  versionDisplay: VersionDisplay = 'best',
 ) => {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loading, setLoading] = useState(true);
@@ -60,7 +72,44 @@ export const useRecipes = (
       const { data, error } = await query;
       if (error) throw error;
 
-      const recipes = data || [];
+      const baseRecipes: Recipe[] = data || [];
+
+      // Versionen laden und Karten basierend auf versionDisplay zusammenstellen
+      let recipes: Recipe[] = baseRecipes;
+      if (baseRecipes.length > 0) {
+        const { data: versionsData } = await supabase
+          .from('recipe_versions')
+          .select('*')
+          .in('recipe_id', baseRecipes.map(r => r.id));
+
+        const versionsByRecipe = new Map<string, RecipeVersion[]>();
+        (versionsData ?? []).forEach((v: RecipeVersion) => {
+          const list = versionsByRecipe.get(v.recipe_id) ?? [];
+          list.push(v);
+          versionsByRecipe.set(v.recipe_id, list);
+        });
+
+        recipes = [];
+        for (const recipe of baseRecipes) {
+          const versions = (versionsByRecipe.get(recipe.id) ?? [])
+            .sort((a, b) => {
+              if (b.score !== a.score) return b.score - a.score;
+              return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+            });
+
+          if (versions.length < 2) {
+            recipes.push(recipe);
+          } else if (versionDisplay === 'all') {
+            versions.forEach(v => recipes.push(mergeVersion(recipe, v)));
+          } else if (versionDisplay === 'random') {
+            const picked = versions[Math.floor(Math.random() * versions.length)];
+            recipes.push(mergeVersion(recipe, picked));
+          } else {
+            // 'best': erste nach score+date Sortierung
+            recipes.push(mergeVersion(recipe, versions[0]));
+          }
+        }
+      }
 
       // Dislike-Zähler laden um Gewichte zu berechnen
       // Nur Einträge für die aktuell gefetchten Rezepte – kein full-table-scan

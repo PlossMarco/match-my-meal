@@ -23,11 +23,13 @@ export const SwipeScreen = () => {
   const {
     preferences,
     hiddenRecipeIds,
+    favoriteRecipeIds,
     hideRecipe: hideRecipeInContext,
     addFavoriteRecipeId,
   } = usePreferencesContext();
 
-  const { recipes, loading, error, reload } = useRecipes(preferences, hiddenRecipeIds);
+  const excludedIds = [...(hiddenRecipeIds ?? []), ...(favoriteRecipeIds ?? [])];
+  const { recipes, loading, error, reload } = useRecipes(preferences, excludedIds);
   const { handleSwipe, showHidePrompt, hideRecipe, dismissPrompt } = useSwipe(
     hideRecipeInContext,
     addFavoriteRecipeId,
@@ -42,7 +44,7 @@ export const SwipeScreen = () => {
   // currentIndexRef: aktueller Index der obersten Karte (Ref = kein Re-render nötig)
   const currentIndexRef = useRef(0);
 
-  // Nach Reload neues recipes-Array → von vorne starten
+  // Nach Reload neues recipes-Array → Indizes zurücksetzen
   useEffect(() => {
     setCardStartIndex(0);
     currentIndexRef.current = 0;
@@ -122,7 +124,9 @@ export const SwipeScreen = () => {
           key={swiperKey}
           cards={recipes}
           cardIndex={cardStartIndex}
-          renderCard={(recipe: Recipe) => (
+          renderCard={(recipe: Recipe) => {
+            if (!recipe) return <View style={styles.card} />;
+            return (
             <TouchableOpacity
               style={styles.card}
               onPress={() => navigation.navigate('RecipeDetail', { recipeId: recipe.id })}
@@ -168,15 +172,18 @@ export const SwipeScreen = () => {
                 )}
               </View>
             </TouchableOpacity>
-          )}
+            );
+          }}
           // Hinweis: Richtungen sind vertauscht wegen react-native-deck-swiper Bug
           // onSwipedRight = nach rechts geswiped = gemocht = 'left' in DB
           // onSwipedLeft = nach links geswiped = nicht gemocht = 'right' in DB
           onSwipedRight={(index) => {
+            if (!recipes[index]) return;
             currentIndexRef.current = index + 1;
             handleSwipe(recipes[index].id, 'left');
           }}
           onSwipedLeft={(index) => {
+            if (!recipes[index]) return;
             currentIndexRef.current = index + 1;
             handleSwipe(recipes[index].id, 'right');
           }}

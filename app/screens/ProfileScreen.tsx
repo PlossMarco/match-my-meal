@@ -2,7 +2,8 @@ import { View, Text, StyleSheet, ScrollView, Switch, TouchableOpacity, Linking, 
 import { useEffect, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { supabase } from '../lib/supabase';
-import { useSettings, useTheme } from '../lib/SettingsContext';
+import { useSettings, useTheme, VersionDisplay } from '../lib/SettingsContext';
+import { useProfile } from '../hooks/useProfile';
 
 const APP_VERSION = '1.0.0';
 const FEEDBACK_EMAIL = 'feedback@rezept-app.de';
@@ -12,6 +13,7 @@ export const ProfileScreen = () => {
   const { settings, updateSettings } = useSettings();
   const theme = useTheme();
   const [email, setEmail] = useState('');
+  const { profile } = useProfile();
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
@@ -63,9 +65,11 @@ export const ProfileScreen = () => {
 
   return (
     <ScrollView style={[styles.container, { backgroundColor: theme.bg }]}>
-      {/* Header mit E-Mail */}
+      {/* Header mit Username und E-Mail */}
       <View style={[styles.headerBlock, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Profil</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>
+          {profile?.username ?? 'Profil'}
+        </Text>
         {email ? <Text style={[styles.headerEmail, { color: theme.subtext }]}>{email}</Text> : null}
       </View>
 
@@ -75,6 +79,42 @@ export const ProfileScreen = () => {
         {navRow('Ernährungseinstellungen', () => navigation.navigate('DietPreferences'))}
         {navRow('Ausgeblendete Rezepte', () => navigation.navigate('HiddenRecipes'))}
         {navRow('Account verwalten', () => navigation.navigate('Account'))}
+      </View>
+
+      {/* Rezept-Versionen */}
+      <Text style={[styles.sectionTitle, { color: theme.subtext }]}>Rezept-Varianten im Swipe</Text>
+      <View style={[styles.section, { backgroundColor: theme.card }]}>
+        {(
+          [
+            { value: 'best' as VersionDisplay, label: 'Nur beste Variante', sub: 'Höher bewertete Version erscheint' },
+            { value: 'random' as VersionDisplay, label: 'Zufällig', sub: 'Eine zufällige Variante pro Rezept' },
+            { value: 'all' as VersionDisplay, label: 'Alle Varianten', sub: 'Jede Version als eigene Karte' },
+          ] as { value: VersionDisplay; label: string; sub: string }[]
+        ).map(({ value, label, sub }, i, arr) => (
+          <TouchableOpacity
+            key={value}
+            style={[
+              styles.row,
+              { borderBottomColor: theme.border },
+              i === arr.length - 1 && { borderBottomWidth: 0 },
+            ]}
+            onPress={() => updateSettings({ versionDisplay: value })}
+            activeOpacity={0.6}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.rowLabel, { color: theme.text }]}>{label}</Text>
+              <Text style={[styles.rowSub, { color: theme.subtext }]}>{sub}</Text>
+            </View>
+            <View style={[
+              styles.radioOuter,
+              { borderColor: settings.versionDisplay === value ? theme.accent : theme.subtext },
+            ]}>
+              {settings.versionDisplay === value && (
+                <View style={[styles.radioInner, { backgroundColor: theme.accent }]} />
+              )}
+            </View>
+          </TouchableOpacity>
+        ))}
       </View>
 
       {/* Darstellung */}
@@ -138,6 +178,9 @@ const styles = StyleSheet.create({
   rowLabel: { fontSize: 16 },
   rowValue: { fontSize: 15 },
   chevron: { fontSize: 22, lineHeight: 24 },
+  rowSub: { fontSize: 12, marginTop: 2 },
+  radioOuter: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  radioInner: { width: 10, height: 10, borderRadius: 5 },
   logoutButton: {
     margin: 16,
     marginTop: 32,
