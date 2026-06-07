@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
   StyleSheet, ActivityIndicator,
@@ -12,22 +12,10 @@ export const ResetPasswordScreen = () => {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [pwPeeking, setPwPeeking] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  const peekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const theme = useTheme();
-
-  const handlePasswordChange = (text: string) => {
-    const isAdding = text.length > password.length;
-    setPassword(text);
-    if (!showPassword && isAdding) {
-      if (peekTimer.current) clearTimeout(peekTimer.current);
-      setPwPeeking(true);
-      peekTimer.current = setTimeout(() => setPwPeeking(false), 700);
-    }
-  };
 
   const handleReset = async () => {
     if (password.length < 8) {
@@ -74,8 +62,8 @@ export const ResetPasswordScreen = () => {
           placeholder="Neues Passwort (min. 8 Zeichen)"
           placeholderTextColor={theme.subtext}
           value={password}
-          onChangeText={handlePasswordChange}
-          secureTextEntry={!showPassword && !pwPeeking}
+          onChangeText={setPassword}
+          secureTextEntry={!showPassword}
           autoCapitalize="none"
           autoCorrect={false}
           autoFocus
