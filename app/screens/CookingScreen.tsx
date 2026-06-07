@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../lib/SettingsContext';
+import { fonts } from '../lib/theme';
 import { RecipeStep, Ingredient } from '../types';
 
 // step -1 = Zutatenübersicht, 0..n-1 = Kochschritte, n = Abschluss
@@ -152,14 +153,14 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0.5,
   },
   closeBtn: { fontSize: 18, width: 32 },
-  headerTitle: { fontSize: 16, fontWeight: '500', flex: 1, textAlign: 'center', marginHorizontal: 8 },
-  stepCounter: { fontSize: 14, width: 48, textAlign: 'right' },
+  headerTitle: { fontFamily: fonts.bodyMedium, fontSize: 16, flex: 1, textAlign: 'center', marginHorizontal: 8 },
+  stepCounter: { fontFamily: fonts.body, fontSize: 14, width: 48, textAlign: 'right' },
   progressTrack: { height: 3 },
   progressFill: { height: 3 },
   content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 32, paddingBottom: 24 },
-  slideLabel: { fontSize: 13, fontWeight: '500', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 10 },
-  slideTitle: { fontSize: 26, fontWeight: '600', marginBottom: 24 },
-  emptyHint: { fontSize: 15 },
+  slideLabel: { fontFamily: fonts.label, fontSize: 13, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 10 },
+  slideTitle: { fontFamily: fonts.display, fontSize: 26, marginBottom: 24 },
+  emptyHint: { fontFamily: fonts.body, fontSize: 15 },
   ingredientRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -167,9 +168,9 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     borderBottomWidth: 0.5,
   },
-  ingredientName: { fontSize: 16, flex: 1 },
-  ingredientAmount: { fontSize: 15, marginLeft: 12 },
-  instruction: { fontSize: 20, lineHeight: 32 },
+  ingredientName: { fontFamily: fonts.body, fontSize: 16, flex: 1 },
+  ingredientAmount: { fontFamily: fonts.body, fontSize: 15, marginLeft: 12 },
+  instruction: { fontFamily: fonts.body, fontSize: 20, lineHeight: 32 },
   navRow: {
     flexDirection: 'row',
     gap: 12,
@@ -184,18 +185,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
   },
-  navBtnText: { fontSize: 16, fontWeight: '500' },
+  navBtnText: { fontFamily: fonts.bodyMedium, fontSize: 16 },
   navBtnPrimary: {
     flex: 2,
     padding: 14,
     borderRadius: 12,
     alignItems: 'center',
   },
-  navBtnPrimaryText: { fontSize: 16, fontWeight: '600' },
+  navBtnPrimaryText: { fontFamily: fonts.label, fontSize: 16 },
   doneContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
   doneEmoji: { fontSize: 64, marginBottom: 24 },
-  doneTitle: { fontSize: 30, fontWeight: '700', marginBottom: 8 },
-  doneSubtitle: { fontSize: 16, textAlign: 'center', marginBottom: 40 },
+  doneTitle: { fontFamily: fonts.display, fontSize: 30, marginBottom: 8 },
+  doneSubtitle: { fontFamily: fonts.body, fontSize: 16, textAlign: 'center', marginBottom: 40 },
   doneButton: { paddingHorizontal: 40, paddingVertical: 14, borderRadius: 14 },
-  doneButtonText: { fontSize: 17, fontWeight: '600' },
+  doneButtonText: { fontFamily: fonts.label, fontSize: 17 },
 });

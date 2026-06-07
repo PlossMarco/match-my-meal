@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { LogoWatermark } from '../components/LogoWatermark';
 import {
   View,
   Text,
@@ -11,6 +12,7 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { useRanking, RankedRecipe } from '../hooks/useRanking';
 import { useTheme } from '../lib/SettingsContext';
+import { fonts } from '../lib/theme';
 
 type Category = 'alle' | 'vegan' | 'vegetarisch' | 'glutenfrei' | 'newcomer'
   | 'high_protein' | 'high_fiber' | 'anti_inflammatory';
@@ -118,6 +120,7 @@ export const RankingScreen = () => {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
+      <LogoWatermark />
       <Text style={[styles.header, { color: theme.text }]}>Ranking</Text>
 
       <ScrollView
@@ -163,9 +166,7 @@ export const RankingScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1, overflow: 'hidden' },
   centered: {
     flex: 1,
     alignItems: 'center',
@@ -173,8 +174,8 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   header: {
+    fontFamily: fonts.display,
     fontSize: 22,
-    fontWeight: '500',
     textAlign: 'center',
     marginTop: 60,
     marginBottom: 12,
@@ -190,6 +191,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   filterText: {
+    fontFamily: fonts.body,
     fontSize: 13,
   },
   list: {
@@ -212,8 +214,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   rankText: {
+    fontFamily: fonts.label,
     fontSize: 16,
-    fontWeight: '700',
   },
   cardContent: {
     flex: 1,
@@ -228,8 +230,8 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
+    fontFamily: fonts.display,
     fontSize: 16,
-    fontWeight: '500',
   },
   scorePill: {
     paddingHorizontal: 8,
@@ -240,8 +242,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#e8f5e9',
   },
   scoreText: {
+    fontFamily: fonts.bodyMedium,
     fontSize: 12,
-    fontWeight: '500',
   },
   meta: {
     flexDirection: 'row',
@@ -249,6 +251,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   metaText: {
+    fontFamily: fonts.body,
     fontSize: 12,
   },
   tags: {
@@ -275,14 +278,17 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   tagText: {
+    fontFamily: fonts.body,
     fontSize: 11,
     color: '#555',
   },
   errorText: {
+    fontFamily: fonts.body,
     fontSize: 16,
     color: '#e24b4a',
   },
   emptyText: {
+    fontFamily: fonts.body,
     fontSize: 16,
   },
 });

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { supabase } from '../lib/supabase';
 import { useSettings, useTheme, VersionDisplay } from '../lib/SettingsContext';
+import { fonts } from '../lib/theme';
 import { useProfile } from '../hooks/useProfile';
 
 const APP_VERSION = '1.0.0';
@@ -67,6 +68,9 @@ export const ProfileScreen = () => {
     <ScrollView style={[styles.container, { backgroundColor: theme.bg }]}>
       {/* Header mit Username und E-Mail */}
       <View style={[styles.headerBlock, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
+        <Text style={[styles.headerWatermark, { color: theme.text }]} pointerEvents="none">
+          Match{'\n'}My Meal
+        </Text>
         <Text style={[styles.headerTitle, { color: theme.text }]}>
           {profile?.username ?? 'Profil'}
         </Text>
@@ -154,12 +158,23 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     paddingBottom: 20,
     borderBottomWidth: 0.5,
+    overflow: 'hidden',
   },
-  headerTitle: { fontSize: 28, fontWeight: '600' },
-  headerEmail: { fontSize: 14, marginTop: 4 },
+  headerWatermark: {
+    position: 'absolute',
+    bottom: -12,
+    right: -8,
+    fontFamily: fonts.display,
+    fontSize: 72,
+    lineHeight: 64,
+    opacity: 0.05,
+    textAlign: 'right',
+  },
+  headerTitle: { fontFamily: fonts.display, fontSize: 28 },
+  headerEmail: { fontFamily: fonts.body, fontSize: 14, marginTop: 4 },
   sectionTitle: {
+    fontFamily: fonts.label,
     fontSize: 12,
-    fontWeight: '500',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     paddingHorizontal: 16,
@@ -175,10 +190,10 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderBottomWidth: 0.5,
   },
-  rowLabel: { fontSize: 16 },
-  rowValue: { fontSize: 15 },
+  rowLabel: { fontFamily: fonts.body, fontSize: 16 },
+  rowValue: { fontFamily: fonts.body, fontSize: 15 },
   chevron: { fontSize: 22, lineHeight: 24 },
-  rowSub: { fontSize: 12, marginTop: 2 },
+  rowSub: { fontFamily: fonts.body, fontSize: 12, marginTop: 2 },
   radioOuter: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   radioInner: { width: 10, height: 10, borderRadius: 5 },
   logoutButton: {
@@ -189,5 +204,5 @@ const styles = StyleSheet.create({
     backgroundColor: '#e24b4a',
     alignItems: 'center',
   },
-  logoutText: { color: '#fff', fontSize: 16, fontWeight: '500' },
+  logoutText: { fontFamily: fonts.bodyMedium, fontSize: 16, color: '#fff' },
 });

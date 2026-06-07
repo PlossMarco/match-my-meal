@@ -1,19 +1,24 @@
-import { View, Text, StyleSheet, Dimensions, ActivityIndicator, Modal, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, Dimensions, ActivityIndicator, Modal, TouchableOpacity, Image, Animated } from 'react-native';
+
+const LOGO = require('../../assets/logo.png');
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Swiper from 'react-native-deck-swiper';
 import { useRecipes } from '../hooks/useRecipes';
 import { Recipe } from '../types';
 import { useSwipe } from '../hooks/useSwipe';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { usePreferencesContext } from '../lib/PreferencesContext';
-import { useNavigation } from '@react-navigation/native';
-import { useTheme } from '../lib/SettingsContext';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useTheme, useSettings } from '../lib/SettingsContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { fonts } from '../lib/theme';
 
 const { height: WINDOW_HEIGHT } = Dimensions.get('window');
 const CARD_HEIGHT = WINDOW_HEIGHT * 0.6;
 
 export const SwipeScreen = () => {
   const theme = useTheme();
+  const { settings } = useSettings();
   const insets = useSafeAreaInsets();
   const [swiperAreaHeight, setSwiperAreaHeight] = useState(0);
   const cardMargin = swiperAreaHeight > 0
@@ -37,6 +42,60 @@ export const SwipeScreen = () => {
 
   const navigation = useNavigation<any>();
 
+  const [showTutorial, setShowTutorial] = useState(false);
+  const tutorialOpacity = useRef(new Animated.Value(0)).current;
+  const fingerX = useRef(new Animated.Value(0)).current;
+  const rightLabelOpacity = useRef(new Animated.Value(0)).current;
+  const leftLabelOpacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    AsyncStorage.getItem('@swipe_tutorial_seen').then(seen => {
+      if (!seen) setShowTutorial(true);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!showTutorial) return;
+    const anim = Animated.sequence([
+      Animated.timing(tutorialOpacity, { toValue: 1, duration: 350, useNativeDriver: true }),
+      Animated.delay(500),
+      Animated.parallel([
+        Animated.timing(fingerX, { toValue: 90, duration: 650, useNativeDriver: true }),
+        Animated.timing(rightLabelOpacity, { toValue: 1, duration: 300, useNativeDriver: true }),
+      ]),
+      Animated.delay(400),
+      Animated.parallel([
+        Animated.timing(fingerX, { toValue: 0, duration: 450, useNativeDriver: true }),
+        Animated.timing(rightLabelOpacity, { toValue: 0, duration: 200, useNativeDriver: true }),
+      ]),
+      Animated.delay(400),
+      Animated.parallel([
+        Animated.timing(fingerX, { toValue: -90, duration: 650, useNativeDriver: true }),
+        Animated.timing(leftLabelOpacity, { toValue: 1, duration: 300, useNativeDriver: true }),
+      ]),
+      Animated.delay(400),
+      Animated.parallel([
+        Animated.timing(fingerX, { toValue: 0, duration: 450, useNativeDriver: true }),
+        Animated.timing(leftLabelOpacity, { toValue: 0, duration: 200, useNativeDriver: true }),
+      ]),
+      Animated.delay(300),
+      Animated.timing(tutorialOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
+    ]);
+    anim.start(() => {
+      setShowTutorial(false);
+      AsyncStorage.setItem('@swipe_tutorial_seen', '1');
+    });
+    return () => anim.stop();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showTutorial]);
+
+  const dismissTutorial = useCallback(() => {
+    Animated.timing(tutorialOpacity, { toValue: 0, duration: 200, useNativeDriver: true }).start(() => {
+      setShowTutorial(false);
+      AsyncStorage.setItem('@swipe_tutorial_seen', '1');
+    });
+  }, [tutorialOpacity]);
+
   // swiperKey: remountet den Swiper (bei Button-Press oder alle Karten geswiped)
   const [swiperKey, setSwiperKey] = useState(0);
   // cardStartIndex: ab welcher Karte der Swiper startet (nach Button-Press)
@@ -49,6 +108,19 @@ export const SwipeScreen = () => {
     setCardStartIndex(0);
     currentIndexRef.current = 0;
   }, [recipes]);
+
+  // Beim Zurückkehren zum Tab still neu laden (kein Spinner)
+  const isFirstFocus = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (isFirstFocus.current) {
+        isFirstFocus.current = false;
+        return;
+      }
+      reload(true);
+      setSwiperKey(prev => prev + 1);
+    }, [reload]),
+  );
 
   const pressDislike = () => {
     const idx = currentIndexRef.current;
@@ -115,10 +187,14 @@ export const SwipeScreen = () => {
         style={[styles.headerRow, { borderBottomColor: theme.border, paddingTop: insets.top + 4 }]}
         pointerEvents="box-none"
       >
-        <Text style={[styles.header, { color: theme.text }]}>Was kochst du heute?</Text>
+        {settings.darkMode ? (
+          <Text style={[styles.header, { color: theme.text }]}>Match My Meal</Text>
+        ) : (
+          <Image source={LOGO} style={styles.headerLogo} resizeMode="contain" />
+        )}
       </View>
 
-      <View style={{ flex: 1, overflow: 'hidden' }} onLayout={e => setSwiperAreaHeight(e.nativeEvent.layout.height)}>
+      <View style={{ flex: 1, overflow: 'hidden', position: 'relative' }} onLayout={e => setSwiperAreaHeight(e.nativeEvent.layout.height)}>
         <Swiper
           containerStyle={{ position: 'relative', flex: 1 }}
           key={swiperKey}
@@ -158,6 +234,11 @@ export const SwipeScreen = () => {
                   {recipe.high_protein && (
                     <View style={[styles.tag, styles.tagBlue]}>
                       <Text style={styles.tagText}>💪 Eiweißreich</Text>
+                    </View>
+                  )}
+                  {recipe.can_be_vegan && !recipe.vegan && (
+                    <View style={[styles.tag, styles.tagCanVegan]}>
+                      <Text style={styles.tagText}>🌱 Kann vegan</Text>
                     </View>
                   )}
                 </View>
@@ -225,6 +306,20 @@ export const SwipeScreen = () => {
             },
           }}
         />
+
+        {showTutorial && (
+          <Animated.View style={[StyleSheet.absoluteFill, styles.tutorialOverlay, { opacity: tutorialOpacity }]}>
+            <TouchableOpacity style={StyleSheet.absoluteFill} onPress={dismissTutorial} activeOpacity={1}>
+              <Animated.View style={[styles.tutorialLabel, styles.tutorialRight, { opacity: rightLabelOpacity }]}>
+                <Text style={styles.tutorialLabelText}>♥ Gefällt mir</Text>
+              </Animated.View>
+              <Animated.View style={[styles.tutorialLabel, styles.tutorialLeft, { opacity: leftLabelOpacity }]}>
+                <Text style={styles.tutorialLabelText}>✕ Weiter</Text>
+              </Animated.View>
+              <Animated.View style={[styles.tutorialFinger, { transform: [{ translateX: fingerX }] }]} />
+            </TouchableOpacity>
+          </Animated.View>
+        )}
       </View>
 
       <View style={styles.actionRow}>
@@ -287,11 +382,16 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0.5,
   },
   header: {
+    fontFamily: fonts.display,
     fontSize: 22,
-    fontWeight: '500',
     color: '#333',
     flex: 1,
     textAlign: 'center',
+  },
+  headerLogo: {
+    height: 36,
+    width: 180,
+    flex: 1,
   },
   loadingText: {
     marginTop: 12,
@@ -329,8 +429,8 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   title: {
+    fontFamily: fonts.display,
     fontSize: 22,
-    fontWeight: '500',
     color: '#333',
     marginBottom: 12,
   },
@@ -350,7 +450,13 @@ const styles = StyleSheet.create({
   tagBlue: {
     backgroundColor: '#e3f2fd',
   },
+  tagCanVegan: {
+    backgroundColor: '#f1f8e9',
+    borderWidth: 1,
+    borderColor: '#c5e1a5',
+  },
   tagText: {
+    fontFamily: fonts.body,
     fontSize: 13,
     color: '#555',
   },
@@ -446,5 +552,36 @@ const styles = StyleSheet.create({
   likeBtnText: {
     fontSize: 24,
     color: '#4caf50',
+  },
+  tutorialOverlay: {
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 20,
+  },
+  tutorialFinger: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: 'rgba(255,255,255,0.9)',
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  tutorialLabel: {
+    position: 'absolute',
+    top: '40%',
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+  },
+  tutorialRight: { right: 24 },
+  tutorialLeft: { left: 24 },
+  tutorialLabelText: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 15,
+    color: '#fff',
   },
 });

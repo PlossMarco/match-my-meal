@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { Recipe, RecipeVersion } from '../types';
 import { Preferences } from './usePreferences';
@@ -31,7 +31,10 @@ export const useRecipes = (
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadRecipes = async (isReload = false) => {
+  // join() für stabilen Dep-Vergleich – Array-Referenz wäre bei jedem Render neu
+  const excludedKey = hiddenRecipeIds.join(',');
+
+  const loadRecipes = useCallback(async (isReload = false) => {
     try {
       if (!isReload) setLoading(true);
 
@@ -131,13 +134,7 @@ export const useRecipes = (
     } finally {
       if (!isReload) setLoading(false);
     }
-  };
-
-  // Rezepte neu laden wenn sich Präferenzen oder ausgeblendete Rezepte ändern
-  // Jede Präferenz einzeln als Dependency damit React Änderungen erkennt
-  // (Objekte direkt als Dependency würden immer als "neu" gelten)
-  useEffect(() => {
-    loadRecipes();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     preferences?.vegan,
     preferences?.vegetarian,
@@ -152,9 +149,13 @@ export const useRecipes = (
     preferences?.halal,
     preferences?.kosher,
     preferences?.max_prep_time,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    hiddenRecipeIds.join(','), // join statt Array direkt – Array-Referenz wäre immer "neu"
+    excludedKey,
+    versionDisplay,
   ]);
+
+  useEffect(() => {
+    loadRecipes();
+  }, [loadRecipes]);
 
   // reload wird im SwipeScreen aufgerufen wenn alle Karten geswiped wurden
   return { recipes, loading, error, reload: loadRecipes };

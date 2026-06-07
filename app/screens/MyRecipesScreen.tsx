@@ -1,9 +1,11 @@
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
+import { LogoWatermark } from '../components/LogoWatermark';
 import { useState, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { Recipe } from '../types';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../lib/SettingsContext';
+import { fonts } from '../lib/theme';
 
 export const MyRecipesScreen = () => {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
@@ -80,6 +82,7 @@ export const MyRecipesScreen = () => {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
+      <LogoWatermark />
       <Text style={[styles.header, { color: theme.text }]}>Meine Rezepte</Text>
       <FlatList
         data={recipes}
@@ -115,17 +118,17 @@ export const MyRecipesScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, overflow: 'hidden' },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   header: {
+    fontFamily: fonts.display,
     fontSize: 22,
-    fontWeight: '500',
     textAlign: 'center',
     marginTop: 60,
     marginBottom: 16,
   },
-  emptyText: { fontSize: 18, fontWeight: '500', marginBottom: 8 },
-  emptySubtext: { fontSize: 14, textAlign: 'center' },
+  emptyText: { fontFamily: fonts.display, fontSize: 18, marginBottom: 8 },
+  emptySubtext: { fontFamily: fonts.body, fontSize: 14, textAlign: 'center' },
   card: {
     borderRadius: 12,
     marginHorizontal: 16,
@@ -137,10 +140,10 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   cardContent: { padding: 16 },
-  title: { fontSize: 18, fontWeight: '500', marginBottom: 4 },
-  prepTime: { fontSize: 14 },
+  title: { fontFamily: fonts.display, fontSize: 18, marginBottom: 4 },
+  prepTime: { fontFamily: fonts.body, fontSize: 14 },
   actions: { flexDirection: 'row', borderTopWidth: 0.5 },
   actionButton: { flex: 1, padding: 12, alignItems: 'center', borderRightWidth: 0.5 },
-  editText: { fontSize: 14, fontWeight: '500' },
-  deleteText: { fontSize: 14, color: '#e24b4a', fontWeight: '500' },
+  editText: { fontFamily: fonts.bodyMedium, fontSize: 14 },
+  deleteText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: '#e24b4a' },
 });

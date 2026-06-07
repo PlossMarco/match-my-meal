@@ -5,6 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useRating } from '../hooks/useRating';
 import { useComments } from '../hooks/useComments';
 import { useTheme } from '../lib/SettingsContext';
+import { fonts } from '../lib/theme';
 
 const formatAmount = (amount: number, scale: number): string => {
   const scaled = Math.round(amount * scale * 100) / 100;
@@ -29,6 +30,7 @@ export const RecipeDetailScreen = ({ route }: any) => {
   const [commentText, setCommentText] = useState('');
   const [note, setNote] = useState('');
   const [noteSaved, setNoteSaved] = useState(false);
+  const [alternatives, setAlternatives] = useState<Record<string, any[]>>({});
 
   useEffect(() => {
     const loadRecipeDetails = async () => {
@@ -44,6 +46,26 @@ export const RecipeDetailScreen = ({ route }: any) => {
         setServings(recipeData?.servings ?? 1);
         setIngredients(ingredientsData || []);
         setUtensils(utensilsData || []);
+
+        // Vegane Alternativen für nicht-vegane Zutaten laden
+        if (recipeData?.can_be_vegan && !recipeData?.vegan) {
+          const nonVeganIds = (ingredientsData || [])
+            .filter((i: any) => !i.is_vegan)
+            .map((i: any) => i.id);
+          if (nonVeganIds.length > 0) {
+            const { data: altData } = await supabase
+              .from('ingredient_alternatives')
+              .select('*')
+              .in('ingredient_id', nonVeganIds)
+              .eq('is_vegan', true);
+            const map: Record<string, any[]> = {};
+            for (const a of (altData ?? [])) {
+              if (!map[a.ingredient_id]) map[a.ingredient_id] = [];
+              map[a.ingredient_id].push(a);
+            }
+            setAlternatives(map);
+          }
+        }
 
         const { data: { user } } = await supabase.auth.getUser();
         if (user && recipeData?.created_by === user.id) setIsOwnRecipe(true);
@@ -203,6 +225,59 @@ export const RecipeDetailScreen = ({ route }: any) => {
           </>
         )}
 
+        {/* Aber vegan – nur wenn Alternativen vorhanden */}
+        {recipe.can_be_vegan && !recipe.vegan && Object.keys(alternatives).length > 0 && (
+          <View style={styles.veganBox}>
+            <Text style={styles.veganBoxTitle}>🌱 Kann vegan zubereitet werden</Text>
+            <Text style={[styles.veganBoxSub, { color: theme.subtext }]}>
+              Tausche diese Zutaten aus:
+            </Text>
+            {ingredients
+              .filter((i: any) => alternatives[i.id])
+              .map((ing: any) => (
+                <View key={ing.id} style={styles.veganSwap}>
+                  <View style={styles.veganRow}>
+                    <Text style={styles.veganCross}>✕</Text>
+                    <Text style={styles.veganOriginalText}>
+                      {ing.amount != null
+                        ? `${formatAmount(ing.amount, servings / (recipe.servings || 1))} `
+                        : ''}
+                      {ing.unit ? `${ing.unit} ` : ''}
+                      {ing.name}
+                    </Text>
+                  </View>
+                  {alternatives[ing.id].map((alt: any) => (
+                    <View key={alt.id} style={styles.veganRow}>
+                      <Text style={styles.veganCheck}>✓</Text>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.veganAltText, { color: theme.text }]}>
+                          {alt.amount != null
+                            ? `${formatAmount(alt.amount, servings / (recipe.servings || 1))} `
+                            : ''}
+                          {alt.unit ? `${alt.unit} ` : ''}
+                          {alt.name}
+                          {alt.adaptation_quality !== 'perfect' && (
+                            <Text style={[styles.veganQuality, { color: theme.subtext }]}>
+                              {'  ·  '}
+                              {alt.adaptation_quality === 'good'
+                                ? 'minimaler Unterschied'
+                                : 'merklicher Unterschied'}
+                            </Text>
+                          )}
+                        </Text>
+                        {alt.note ? (
+                          <Text style={[styles.veganNote, { color: theme.subtext }]}>
+                            {alt.note}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              ))}
+          </View>
+        )}
+
         {utensils.length > 0 && (
           <>
             <Text style={[styles.sectionTitle, { color: theme.text }]}>Utensilien</Text>
@@ -336,48 +411,72 @@ const styles = StyleSheet.create({
   },
   backButtonText: { fontSize: 20 },
   content: { padding: 20 },
-  title: { fontSize: 26, fontWeight: '500', marginBottom: 8 },
-  creator: { fontSize: 14, marginBottom: 4 },
-  prepTime: { fontSize: 16, marginBottom: 12 },
+  title: { fontFamily: fonts.display, fontSize: 26, marginBottom: 8 },
+  creator: { fontFamily: fonts.body, fontSize: 14, marginBottom: 4 },
+  prepTime: { fontFamily: fonts.body, fontSize: 16, marginBottom: 12 },
   warningsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 16 },
   warningBadge: {
     backgroundColor: '#fff3e0', paddingHorizontal: 10, paddingVertical: 4,
     borderRadius: 20, borderWidth: 1, borderColor: '#ffcc80',
   },
-  warningText: { fontSize: 12, color: '#e65100' },
+  warningText: { fontFamily: fonts.body, fontSize: 12, color: '#e65100' },
   ratingBox: { borderRadius: 12, padding: 16, marginBottom: 24 },
-  averageText: { fontSize: 18, fontWeight: '500' },
-  ratingCountText: { fontSize: 14, fontWeight: '400' },
-  yourRatingLabel: { fontSize: 14, marginTop: 14, marginBottom: 6 },
+  averageText: { fontFamily: fonts.display, fontSize: 18 },
+  ratingCountText: { fontFamily: fonts.body, fontSize: 14 },
+  yourRatingLabel: { fontFamily: fonts.body, fontSize: 14, marginTop: 14, marginBottom: 6 },
   starsRow: { flexDirection: 'row', gap: 4 },
   star: { fontSize: 32, color: '#f5a623' },
-  removeRating: { fontSize: 13, textDecorationLine: 'underline', marginTop: 10 },
-  ownRecipeHint: { fontSize: 14, marginTop: 12, fontStyle: 'italic' },
-  description: { fontSize: 15, lineHeight: 22, marginBottom: 24 },
-  sectionTitle: { fontSize: 18, fontWeight: '500', marginBottom: 12, marginTop: 8 },
+  removeRating: { fontFamily: fonts.body, fontSize: 13, textDecorationLine: 'underline', marginTop: 10 },
+  ownRecipeHint: { fontFamily: fonts.body, fontSize: 14, marginTop: 12, fontStyle: 'italic' },
+  description: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22, marginBottom: 24 },
+  sectionTitle: { fontFamily: fonts.display, fontSize: 18, marginBottom: 12, marginTop: 8 },
   listItem: { flexDirection: 'row', marginBottom: 8, alignItems: 'flex-start' },
   bullet: { fontSize: 16, marginRight: 8, marginTop: 2 },
-  listText: { fontSize: 15, flex: 1 },
+  listText: { fontFamily: fonts.body, fontSize: 15, flex: 1 },
   cookButton: { borderRadius: 14, padding: 16, alignItems: 'center', marginTop: 32, marginBottom: 8 },
-  cookButtonText: { fontSize: 17, fontWeight: '600' },
+  cookButtonText: { fontFamily: fonts.label, fontSize: 17 },
   servingsRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
-  servingsLabel: { fontSize: 15, flex: 1 },
+  servingsLabel: { fontFamily: fonts.body, fontSize: 15, flex: 1 },
   servingsBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   servingsBtnText: { fontSize: 20, lineHeight: 24 },
-  servingsCount: { fontSize: 18, fontWeight: '500', minWidth: 28, textAlign: 'center' },
+  servingsCount: { fontFamily: fonts.bodyMedium, fontSize: 18, minWidth: 28, textAlign: 'center' },
   commentCard: { borderRadius: 10, padding: 12, marginBottom: 10 },
   commentHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
-  commentAuthor: { fontSize: 14, fontWeight: '600' },
-  commentDate: { fontSize: 12 },
-  commentBody: { fontSize: 15, lineHeight: 20 },
-  commentAction: { fontSize: 12, marginTop: 6, textDecorationLine: 'underline' },
+  commentAuthor: { fontFamily: fonts.label, fontSize: 14 },
+  commentDate: { fontFamily: fonts.body, fontSize: 12 },
+  commentBody: { fontFamily: fonts.body, fontSize: 15, lineHeight: 20 },
+  commentAction: { fontFamily: fonts.body, fontSize: 12, marginTop: 6, textDecorationLine: 'underline' },
   commentInputRow: { flexDirection: 'row', borderRadius: 10, padding: 10, marginTop: 8, gap: 8, alignItems: 'flex-end' },
-  commentInput: { flex: 1, fontSize: 15, minHeight: 40, maxHeight: 100 },
+  commentInput: { fontFamily: fonts.body, flex: 1, fontSize: 15, minHeight: 40, maxHeight: 100 },
   commentSendBtn: { borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10 },
-  commentSendText: { fontSize: 14, fontWeight: '600' },
-  commentLoginHint: { fontSize: 14, fontStyle: 'italic', marginTop: 8, marginBottom: 16 },
+  commentSendText: { fontFamily: fonts.label, fontSize: 14 },
+  commentLoginHint: { fontFamily: fonts.body, fontSize: 14, fontStyle: 'italic', marginTop: 8, marginBottom: 16 },
   noteBox: { borderRadius: 10, padding: 12, marginBottom: 24 },
-  noteInput: { fontSize: 15, minHeight: 80, textAlignVertical: 'top', lineHeight: 22 },
+  noteInput: { fontFamily: fonts.body, fontSize: 15, minHeight: 80, textAlignVertical: 'top', lineHeight: 22 },
   noteSaveBtn: { alignSelf: 'flex-end', borderRadius: 8, paddingHorizontal: 16, paddingVertical: 8, marginTop: 8 },
-  noteSaveBtnText: { fontSize: 14, fontWeight: '600' },
+  noteSaveBtnText: { fontFamily: fonts.label, fontSize: 14 },
+  veganBox: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#c5e1a5',
+    backgroundColor: '#f1f8e9',
+    padding: 16,
+    marginBottom: 24,
+    marginTop: 8,
+  },
+  veganBoxTitle: { fontSize: 16, fontWeight: '600', color: '#4A6B1E', marginBottom: 4 },
+  veganBoxSub: { fontSize: 13, marginBottom: 12 },
+  veganSwap: {
+    paddingTop: 10,
+    marginTop: 4,
+    borderTopWidth: 0.5,
+    borderTopColor: '#c5e1a5',
+  },
+  veganRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 4 },
+  veganCross: { fontSize: 12, color: '#e24b4a', marginRight: 8, marginTop: 3, width: 14 },
+  veganCheck: { fontSize: 14, color: '#4A6B1E', marginRight: 8, marginTop: 1, width: 14 },
+  veganOriginalText: { fontSize: 14, color: '#888', textDecorationLine: 'line-through', flex: 1 },
+  veganAltText: { fontSize: 15, flex: 1 },
+  veganQuality: { fontSize: 12 },
+  veganNote: { fontSize: 12, fontStyle: 'italic', marginTop: 2 },
 });

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { usePreferencesContext } from '../lib/PreferencesContext';
 import { useTheme } from '../lib/SettingsContext';
+import { fonts } from '../lib/theme';
 import { Preferences } from '../hooks/usePreferences';
 
 export const DietPreferencesScreen = () => {
@@ -109,10 +110,10 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0.5,
   },
   back: { fontSize: 24, width: 32 },
-  title: { fontSize: 17, fontWeight: '500' },
+  title: { fontFamily: fonts.bodyMedium, fontSize: 17 },
   sectionTitle: {
+    fontFamily: fonts.label,
     fontSize: 12,
-    fontWeight: '500',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     paddingHorizontal: 16,
@@ -128,12 +129,13 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: 0.5,
   },
-  label: { fontSize: 16 },
+  label: { fontFamily: fonts.body, fontSize: 16 },
   timeRow: { paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   timeInput: {
     borderWidth: 1,
     borderRadius: 8,
     padding: 8,
+    fontFamily: fonts.body,
     fontSize: 16,
     width: 72,
     textAlign: 'center',

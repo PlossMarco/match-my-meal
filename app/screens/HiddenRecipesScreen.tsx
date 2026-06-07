@@ -3,6 +3,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useHiddenRecipes } from '../hooks/useHiddenRecipes';
 import { usePreferencesContext } from '../lib/PreferencesContext';
 import { useTheme } from '../lib/SettingsContext';
+import { fonts } from '../lib/theme';
 import { Recipe } from '../types';
 
 export const HiddenRecipesScreen = () => {
@@ -60,9 +61,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0.5,
   },
   back: { fontSize: 24, width: 32 },
-  title: { fontSize: 17, fontWeight: '500' },
+  title: { fontFamily: fonts.bodyMedium, fontSize: 17 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  emptyText: { fontSize: 15 },
+  emptyText: { fontFamily: fonts.body, fontSize: 15 },
   list: { paddingTop: 16 },
   row: {
     flexDirection: 'row',
@@ -74,6 +75,6 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     borderRadius: 0,
   },
-  recipeTitle: { fontSize: 16, flex: 1 },
-  unhide: { fontSize: 14, fontWeight: '500' },
+  recipeTitle: { fontFamily: fonts.body, fontSize: 16, flex: 1 },
+  unhide: { fontFamily: fonts.bodyMedium, fontSize: 14 },
 });

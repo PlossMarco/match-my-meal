@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { colors } from './theme';
 
 export type VersionDisplay = 'best' | 'random' | 'all';
 
@@ -46,25 +47,25 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
 
 export const useSettings = () => useContext(SettingsContext);
 
-// Farbpaletten für Light / Dark Mode
+// Farbpaletten für Light / Dark Mode – Werte aus app/lib/theme.ts
 export const LIGHT = {
-  bg: '#f5f5f5',
-  card: '#ffffff',
-  text: '#333333',
-  subtext: '#888888',
-  border: '#eeeeee',
+  bg:          colors.paper,      // #F6F6F1
+  card:        colors.surface,    // #FFFFFF
+  text:        colors.ink,        // #16170F
+  subtext:     colors.sub,        // #7C7D71
+  border:      colors.mist,       // #DEE0D4
+  accent:      colors.matcha,     // #6F9D2E
   destructive: '#e24b4a',
-  accent: '#333333',
 };
 
 export const DARK = {
-  bg: '#111111',
-  card: '#1e1e1e',
-  text: '#f0f0f0',
-  subtext: '#888888',
-  border: '#2e2e2e',
+  bg:          '#111111',
+  card:        '#1e1e1e',
+  text:        '#F0F0EC',
+  subtext:     '#8A8A80',
+  border:      '#2e2e2e',
+  accent:      '#7FB83A',         // helles Matcha für dunkle Flächen
   destructive: '#e24b4a',
-  accent: '#f0f0f0',
 };
 
 export const useTheme = () => {

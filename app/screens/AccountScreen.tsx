@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../lib/SettingsContext';
+import { fonts } from '../lib/theme';
 import { useProfile } from '../hooks/useProfile';
 
 export const AccountScreen = () => {
@@ -211,11 +212,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0.5,
   },
   back: { fontSize: 24, width: 32 },
-  headerTitle: { fontSize: 17, fontWeight: '500' },
+  headerTitle: { fontFamily: fonts.bodyMedium, fontSize: 17 },
   savingRow: { alignItems: 'center', paddingVertical: 8 },
   sectionTitle: {
+    fontFamily: fonts.label,
     fontSize: 12,
-    fontWeight: '500',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     paddingHorizontal: 16,
@@ -227,6 +228,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 8,
     padding: 10,
+    fontFamily: fonts.body,
     fontSize: 15,
     marginBottom: 8,
   },
@@ -236,7 +238,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 4,
   },
-  buttonText: { fontSize: 15, fontWeight: '500' },
+  buttonText: { fontFamily: fonts.bodyMedium, fontSize: 15 },
   deleteButton: {
     padding: 14,
     alignItems: 'center',
@@ -244,5 +246,5 @@ const styles = StyleSheet.create({
     borderColor: '#e24b4a',
     borderRadius: 8,
   },
-  deleteButtonText: { fontSize: 15, color: '#e24b4a', fontWeight: '500' },
+  deleteButtonText: { fontFamily: fonts.bodyMedium, fontSize: 15, color: '#e24b4a' },
 });

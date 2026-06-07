@@ -1,10 +1,12 @@
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
+import { LogoWatermark } from '../components/LogoWatermark';
 import { useFavorites } from '../hooks/useFavorites';
 import { Recipe } from '../types';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useCallback } from 'react';
 import { useTheme } from '../lib/SettingsContext';
 import { usePreferencesContext } from '../lib/PreferencesContext';
+import { fonts } from '../lib/theme';
 
 export const FavoritesScreen = () => {
   const { favorites, loading, error, removeFavorite, refresh } = useFavorites();
@@ -59,6 +61,7 @@ export const FavoritesScreen = () => {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
+      <LogoWatermark />
       <Text style={[styles.header, { color: theme.text }]}>Meine Favoriten</Text>
       <FlatList
         data={favorites}
@@ -104,18 +107,18 @@ export const FavoritesScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, overflow: 'hidden' },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   header: {
+    fontFamily: fonts.display,
     fontSize: 22,
-    fontWeight: '500',
     textAlign: 'center',
     marginTop: 60,
     marginBottom: 16,
   },
-  errorText: { fontSize: 16, color: '#e24b4a' },
-  emptyText: { fontSize: 18, fontWeight: '500', marginBottom: 8 },
-  emptySubtext: { fontSize: 14, textAlign: 'center' },
+  errorText: { fontFamily: fonts.body, fontSize: 16, color: '#e24b4a' },
+  emptyText: { fontFamily: fonts.display, fontSize: 18, marginBottom: 8 },
+  emptySubtext: { fontFamily: fonts.body, fontSize: 14, textAlign: 'center' },
   card: {
     borderRadius: 12,
     marginHorizontal: 16,
@@ -129,11 +132,11 @@ const styles = StyleSheet.create({
   },
   cardMain: { flex: 1 },
   cardContent: { padding: 16 },
-  title: { fontSize: 18, fontWeight: '500', marginBottom: 8 },
+  title: { fontFamily: fonts.display, fontSize: 18, marginBottom: 8 },
   tags: { flexDirection: 'row', gap: 8 },
   tag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
   tagGreen: { backgroundColor: '#e8f5e9' },
-  tagText: { fontSize: 12, color: '#555' },
+  tagText: { fontFamily: fonts.body, fontSize: 12, color: '#555' },
   removeBtn: {
     paddingHorizontal: 16,
     alignItems: 'center',
