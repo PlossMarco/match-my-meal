@@ -16,6 +16,7 @@ import { RankingScreen } from './app/screens/RankingScreen';
 import { DietPreferencesScreen } from './app/screens/DietPreferencesScreen';
 import { HiddenRecipesScreen } from './app/screens/HiddenRecipesScreen';
 import { AccountScreen } from './app/screens/AccountScreen';
+import { CookingScreen } from './app/screens/CookingScreen';
 import { SettingsProvider } from './app/lib/SettingsContext';
 
 // Tab Navigator für die drei Haupt-Screens nach dem Login
@@ -74,6 +75,7 @@ export default function App() {
       <Stack.Screen name="DietPreferences" component={DietPreferencesScreen} />
       <Stack.Screen name="HiddenRecipes" component={HiddenRecipesScreen} />
       <Stack.Screen name="Account" component={AccountScreen} />
+      <Stack.Screen name="Cooking" component={CookingScreen} />
     </>
   ) : (
     <Stack.Screen name="Login" component={LoginScreen} />
