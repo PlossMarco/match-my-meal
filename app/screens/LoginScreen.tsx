@@ -40,6 +40,10 @@ const LoginScreen = (_props: any) => {
       setError('Der Benutzername muss mindestens 3 Zeichen lang sein.');
       return;
     }
+    if (password.length < 8) {
+      setError('Das Passwort muss mindestens 8 Zeichen lang sein.');
+      return;
+    }
 
     const { data, error: signUpError } = await supabase.auth.signUp({ email, password });
     if (signUpError) {
