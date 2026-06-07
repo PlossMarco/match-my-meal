@@ -3,15 +3,41 @@ import { useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../lib/SettingsContext';
+import { useProfile } from '../hooks/useProfile';
 
 export const AccountScreen = () => {
   const navigation = useNavigation();
   const theme = useTheme();
+  const { profile, updateUsername } = useProfile();
 
+  const [newUsername, setNewUsername] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const changeUsername = async () => {
+    const trimmed = newUsername.trim();
+    if (!trimmed) return;
+    if (trimmed.length < 3) {
+      Alert.alert('Fehler', 'Der Benutzername muss mindestens 3 Zeichen lang sein.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await updateUsername(trimmed);
+      Alert.alert('Erfolg', 'Dein Benutzername wurde geändert.');
+      setNewUsername('');
+    } catch (err: any) {
+      if (err.code === '23505') {
+        Alert.alert('Fehler', 'Dieser Benutzername ist bereits vergeben.');
+      } else {
+        Alert.alert('Fehler', err.message ?? 'Benutzername konnte nicht geändert werden.');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const changeEmail = async () => {
     if (!newEmail.trim()) return;
@@ -89,6 +115,27 @@ export const AccountScreen = () => {
           <ActivityIndicator size="small" color={theme.subtext} />
         </View>
       )}
+
+      {/* Benutzername ändern */}
+      <Text style={[styles.sectionTitle, { color: theme.subtext }]}>Benutzername ändern</Text>
+      <View style={[styles.section, { backgroundColor: theme.card }]}>
+        <TextInput
+          style={[styles.input, { borderColor: theme.border, color: theme.text }]}
+          placeholder={profile?.username ? `Aktuell: ${profile.username}` : 'Neuer Benutzername'}
+          placeholderTextColor={theme.subtext}
+          value={newUsername}
+          onChangeText={setNewUsername}
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+        <TouchableOpacity
+          style={[styles.button, { backgroundColor: theme.accent }]}
+          onPress={changeUsername}
+          disabled={saving || !newUsername.trim()}
+        >
+          <Text style={[styles.buttonText, { color: theme.bg }]}>Benutzername ändern</Text>
+        </TouchableOpacity>
+      </View>
 
       {/* E-Mail ändern */}
       <Text style={[styles.sectionTitle, { color: theme.subtext }]}>E-Mail ändern</Text>
