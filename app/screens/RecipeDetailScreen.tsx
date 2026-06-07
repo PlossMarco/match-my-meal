@@ -12,6 +12,7 @@ export const RecipeDetailScreen = ({ route }: any) => {
   const [utensils, setUtensils] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isOwnRecipe, setIsOwnRecipe] = useState(false);
+  const [creatorUsername, setCreatorUsername] = useState<string | null>(null);
 
   const navigation = useNavigation();
   const theme = useTheme();
@@ -33,6 +34,15 @@ export const RecipeDetailScreen = ({ route }: any) => {
 
         const { data: { user } } = await supabase.auth.getUser();
         if (user && recipeData?.created_by === user.id) setIsOwnRecipe(true);
+
+        if (recipeData?.created_by) {
+          const { data: profileData } = await supabase
+            .from('profiles')
+            .select('username')
+            .eq('id', recipeData.created_by)
+            .single();
+          if (profileData?.username) setCreatorUsername(profileData.username);
+        }
       } catch (err) {
         console.error(err);
       } finally {
@@ -75,6 +85,9 @@ export const RecipeDetailScreen = ({ route }: any) => {
 
       <View style={styles.content}>
         <Text style={[styles.title, { color: theme.text }]}>{recipe.title}</Text>
+        {creatorUsername && (
+          <Text style={[styles.creator, { color: theme.subtext }]}>von {creatorUsername}</Text>
+        )}
         <Text style={[styles.prepTime, { color: theme.subtext }]}>⏱ {recipe.prep_time} Minuten</Text>
 
         {/* Warnhinweise */}
@@ -151,6 +164,13 @@ export const RecipeDetailScreen = ({ route }: any) => {
             ))}
           </>
         )}
+
+        <TouchableOpacity
+          style={[styles.cookButton, { backgroundColor: theme.accent }]}
+          onPress={() => (navigation as any).navigate('Cooking', { recipeId, recipeTitle: recipe.title })}
+        >
+          <Text style={[styles.cookButtonText, { color: theme.bg }]}>Jetzt nachkochen</Text>
+        </TouchableOpacity>
       </View>
     </ScrollView>
   );
@@ -171,6 +191,7 @@ const styles = StyleSheet.create({
   backButtonText: { fontSize: 20 },
   content: { padding: 20 },
   title: { fontSize: 26, fontWeight: '500', marginBottom: 8 },
+  creator: { fontSize: 14, marginBottom: 4 },
   prepTime: { fontSize: 16, marginBottom: 12 },
   warningsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 16 },
   warningBadge: {
@@ -191,4 +212,6 @@ const styles = StyleSheet.create({
   listItem: { flexDirection: 'row', marginBottom: 8, alignItems: 'flex-start' },
   bullet: { fontSize: 16, marginRight: 8, marginTop: 2 },
   listText: { fontSize: 15, flex: 1 },
+  cookButton: { borderRadius: 14, padding: 16, alignItems: 'center', marginTop: 32, marginBottom: 8 },
+  cookButtonText: { fontSize: 17, fontWeight: '600' },
 });
