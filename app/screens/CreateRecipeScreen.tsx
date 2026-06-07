@@ -6,6 +6,7 @@ import { useIngredientSuggestions } from '../hooks/useIngredientSuggestions';
 import { useUtensilSuggestions } from '../hooks/useUtensilSuggestions';
 import { useImageUpload } from '../hooks/useImageUpload';
 import { useTheme } from '../lib/SettingsContext';
+import { usePurchases } from '../hooks/usePurchases';
 
 const EMPTY_INGREDIENT = {
   name: '', amount: '', unit: '', is_vegan: true,
@@ -18,6 +19,7 @@ const EMPTY_UTENSIL = { name: '' };
 export const CreateRecipeScreen = () => {
   const navigation = useNavigation();
   const theme = useTheme();
+  const { isPro } = usePurchases();
   const { pickImage, uploadImage, uploading } = useImageUpload();
   const { suggestions, searchIngredients, clearSuggestions } = useIngredientSuggestions();
   const { suggestions: utensilSuggestions, searchUtensils, clearSuggestions: clearUtensilSuggestions } = useUtensilSuggestions();
@@ -149,6 +151,19 @@ export const CreateRecipeScreen = () => {
   const saveRecipe = async () => {
     if (!title.trim()) { setError('Bitte einen Titel eingeben'); return; }
     if (!prepTime || isNaN(parseInt(prepTime))) { setError('Bitte eine gültige Zubereitungszeit eingeben'); return; }
+
+    if (!isPro) {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { count } = await supabase
+          .from('recipes').select('id', { count: 'exact', head: true })
+          .eq('created_by', user.id);
+        if ((count ?? 0) >= 3) {
+          (navigation as any).navigate('Paywall');
+          return;
+        }
+      }
+    }
 
     const validIngredients = ingredients.filter(i => i.name.trim());
     const vegan = validIngredients.length > 0 && validIngredients.every(i => i.is_vegan);

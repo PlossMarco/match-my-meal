@@ -6,6 +6,7 @@ import { useRating } from '../hooks/useRating';
 import { useComments } from '../hooks/useComments';
 import { useTheme } from '../lib/SettingsContext';
 import { fonts } from '../lib/theme';
+import { usePurchases } from '../hooks/usePurchases';
 
 const formatAmount = (amount: number, scale: number): string => {
   const scaled = Math.round(amount * scale * 100) / 100;
@@ -32,6 +33,7 @@ export const RecipeDetailScreen = ({ route }: any) => {
   const [noteSaved, setNoteSaved] = useState(false);
   const [alternatives, setAlternatives] = useState<Record<string, any[]>>({});
   const [showVeganMode, setShowVeganMode] = useState(false);
+  const { isPro } = usePurchases();
 
   useEffect(() => {
     const loadRecipeDetails = async () => {
@@ -259,7 +261,13 @@ export const RecipeDetailScreen = ({ route }: any) => {
           <>
             <TouchableOpacity
               style={[styles.veganToggle, showVeganMode && styles.veganToggleActive]}
-              onPress={() => setShowVeganMode(v => !v)}
+              onPress={() => {
+                if (!isPro) {
+                  (navigation as any).navigate('Paywall');
+                  return;
+                }
+                setShowVeganMode(v => !v);
+              }}
             >
               <Text style={[styles.veganToggleLabel, { color: showVeganMode ? '#fff' : '#4A6B1E' }]}>
                 🌱 Vegan zubereiten

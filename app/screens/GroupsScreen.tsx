@@ -9,6 +9,7 @@ import { useCallback } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGroups } from '../hooks/useGroups';
 import { useTheme } from '../lib/SettingsContext';
+import { usePurchases } from '../hooks/usePurchases';
 import { fonts } from '../lib/theme';
 import { Group } from '../types';
 
@@ -17,6 +18,7 @@ export const GroupsScreen = () => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const { groups, loading, createGroup, joinByCode, reload } = useGroups();
+  const { isPro } = usePurchases();
 
   const [createVisible, setCreateVisible] = useState(false);
   const [joinVisible, setJoinVisible] = useState(false);
@@ -29,6 +31,11 @@ export const GroupsScreen = () => {
 
   const handleCreate = async () => {
     if (!groupName.trim()) return;
+    if (!isPro && groups.length >= 1) {
+      setCreateVisible(false);
+      navigation.navigate('Paywall');
+      return;
+    }
     setSaving(true);
     const group = await createGroup(groupName, groupType);
     setSaving(false);

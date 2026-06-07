@@ -10,6 +10,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { usePreferencesContext } from '../lib/PreferencesContext';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useTheme, useSettings } from '../lib/SettingsContext';
+import { usePurchases } from '../hooks/usePurchases';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fonts } from '../lib/theme';
 
@@ -41,6 +42,15 @@ export const SwipeScreen = () => {
   );
 
   const navigation = useNavigation<any>();
+  const { isPro } = usePurchases();
+  const favCount = favoriteRecipeIds?.length ?? 0;
+  const checkFavoriteLimit = () => {
+    if (!isPro && favCount >= 20) {
+      navigation.navigate('Paywall');
+      return false;
+    }
+    return true;
+  };
 
   const [showTutorial, setShowTutorial] = useState(false);
   const tutorialOpacity = useRef(new Animated.Value(0)).current;
@@ -142,6 +152,7 @@ export const SwipeScreen = () => {
   const pressLike = () => {
     const idx = currentIndexRef.current;
     if (!recipes[idx]) return;
+    if (!checkFavoriteLimit()) return;
     handleSwipe(recipes[idx].id, 'left');
     const next = idx + 1;
     currentIndexRef.current = next;
@@ -260,6 +271,7 @@ export const SwipeScreen = () => {
           // onSwipedLeft = nach links geswiped = nicht gemocht = 'right' in DB
           onSwipedRight={(index) => {
             if (!recipes[index]) return;
+            if (!checkFavoriteLimit()) return;
             currentIndexRef.current = index + 1;
             handleSwipe(recipes[index].id, 'left');
           }}

@@ -19,6 +19,8 @@ import {
 } from '@expo-google-fonts/instrument-sans';
 import { supabase } from './app/lib/supabase';
 import { PreferencesProvider } from './app/lib/PreferencesContext';
+import { initializePurchases } from './app/hooks/usePurchases';
+import { PaywallScreen } from './app/screens/PaywallScreen';
 import { RecipeDetailScreen } from './app/screens/RecipeDetailScreen';
 import { CreateRecipeScreen } from './app/screens/CreateRecipeScreen';
 import { MyRecipesScreen } from './app/screens/MyRecipesScreen';
@@ -106,6 +108,10 @@ export default function App() {
   const [isResettingPassword, setIsResettingPassword] = useState(false);
 
   useEffect(() => {
+    initializePurchases();
+  }, []);
+
+  useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setIsLoggedIn(session !== null);
     });
@@ -159,6 +165,7 @@ export default function App() {
               <Stack.Screen name="GroupSwipe" component={GroupSwipeScreen} />
               <Stack.Screen name="GroupMatches" component={GroupMatchesScreen} />
               <Stack.Screen name="GroupPreferences" component={GroupPreferencesScreen} />
+              <Stack.Screen name="Paywall" component={PaywallScreen} options={{ presentation: 'modal' }} />
             </>
           ) : (
             <Stack.Screen name="Login" component={LoginScreen} />
