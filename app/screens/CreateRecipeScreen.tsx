@@ -32,6 +32,7 @@ export const CreateRecipeScreen = () => {
   const [utensils, setUtensils] = useState([{ ...EMPTY_UTENSIL }]);
   const [activeIngredientIndex, setActiveIngredientIndex] = useState<number | null>(null);
   const [activeUtensilIndex, setActiveUtensilIndex] = useState<number | null>(null);
+  const [steps, setSteps] = useState<string[]>(['']);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -91,6 +92,14 @@ export const CreateRecipeScreen = () => {
 
   const addUtensil = () => setUtensils([...utensils, { ...EMPTY_UTENSIL }]);
   const removeUtensil = (index: number) => setUtensils(utensils.filter((_, i) => i !== index));
+
+  const updateStep = (index: number, value: string) => {
+    const updated = [...steps];
+    updated[index] = value;
+    setSteps(updated);
+  };
+  const addStep = () => setSteps([...steps, '']);
+  const removeStep = (index: number) => setSteps(steps.filter((_, i) => i !== index));
 
   const reportMissingIngredient = async (name: string) => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -172,6 +181,15 @@ export const CreateRecipeScreen = () => {
         await supabase.from('utensils').insert(
           validUtensils.map((utensil, index) => ({
             recipe_id: recipe.id, name: utensil.name.trim(), sort_order: index,
+          }))
+        );
+      }
+
+      const validSteps = steps.map(s => s.trim()).filter(Boolean);
+      if (validSteps.length > 0) {
+        await supabase.from('recipe_steps').insert(
+          validSteps.map((instruction, index) => ({
+            recipe_id: recipe.id, step_number: index + 1, instruction,
           }))
         );
       }
@@ -320,6 +338,31 @@ export const CreateRecipeScreen = () => {
         </TouchableOpacity>
       </View>
 
+      <Text style={[styles.sectionTitle, { color: theme.subtext }]}>Kochschritte</Text>
+      <View style={[styles.section, { backgroundColor: theme.card }]}>
+        {steps.map((step, index) => (
+          <View key={index} style={styles.stepRow}>
+            <Text style={[styles.stepNumber, { color: theme.subtext }]}>{index + 1}.</Text>
+            <TextInput
+              style={[inputStyle, styles.stepInput]}
+              placeholder={`Schritt ${index + 1} beschreiben…`}
+              placeholderTextColor={theme.subtext}
+              value={step}
+              onChangeText={(value) => updateStep(index, value)}
+              multiline
+            />
+            {steps.length > 1 && (
+              <TouchableOpacity onPress={() => removeStep(index)}>
+                <Text style={styles.removeButton}>✕</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        ))}
+        <TouchableOpacity style={[styles.addButton, { borderColor: theme.border }]} onPress={addStep}>
+          <Text style={[styles.addButtonText, { color: theme.subtext }]}>+ Schritt hinzufügen</Text>
+        </TouchableOpacity>
+      </View>
+
       <View style={{ height: 40 }} />
     </ScrollView>
   );
@@ -353,6 +396,9 @@ const styles = StyleSheet.create({
   reportButtonText: { fontSize: 13, textDecorationLine: 'underline' },
   addButton: { padding: 10, alignItems: 'center', borderWidth: 1, borderRadius: 8, borderStyle: 'dashed', marginTop: 4 },
   addButtonText: { fontSize: 14 },
+  stepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginBottom: 4 },
+  stepNumber: { fontSize: 15, paddingTop: 12, width: 20 },
+  stepInput: { flex: 1, marginBottom: 0, minHeight: 60, textAlignVertical: 'top' },
   imageUploadButton: { height: 180, borderWidth: 1, borderRadius: 8, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   imageUploadText: { fontSize: 16 },
   previewImage: { width: '100%', height: '100%' },

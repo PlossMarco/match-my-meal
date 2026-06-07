@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useIngredientSuggestions } from '../hooks/useIngredientSuggestions';
 import { useUtensilSuggestions } from '../hooks/useUtensilSuggestions';
 import { useTheme } from '../lib/SettingsContext';
+import { RecipeVersion } from '../types';
 
 export const EditRecipeScreen = ({ route }: any) => {
   const navigation = useNavigation();
@@ -23,8 +24,10 @@ export const EditRecipeScreen = ({ route }: any) => {
   const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [ingredients, setIngredients] = useState<any[]>([]);
   const [utensils, setUtensils] = useState<any[]>([]);
+  const [steps, setSteps] = useState<string[]>(['']);
   const [activeIngredientIndex, setActiveIngredientIndex] = useState<number | null>(null);
   const [activeUtensilIndex, setActiveUtensilIndex] = useState<number | null>(null);
+  const [versions, setVersions] = useState<RecipeVersion[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +68,16 @@ export const EditRecipeScreen = ({ route }: any) => {
           .from('utensils').select('*').eq('recipe_id', recipeId).order('sort_order');
 
         setUtensils(utensilsData?.map(u => ({ id: u.id, name: u.name })) || [{ name: '' }]);
+
+        const { data: stepsData } = await supabase
+          .from('recipe_steps').select('*').eq('recipe_id', recipeId).order('step_number');
+
+        setSteps(stepsData && stepsData.length > 0 ? stepsData.map(s => s.instruction) : ['']);
+
+        const { data: versionsData } = await supabase
+          .from('recipe_versions').select('*').eq('recipe_id', recipeId).order('created_at', { ascending: false });
+
+        setVersions((versionsData ?? []) as RecipeVersion[]);
       } catch (err) {
         console.error(err);
       } finally {
@@ -130,6 +143,21 @@ export const EditRecipeScreen = ({ route }: any) => {
 
   const addUtensil = () => setUtensils([...utensils, { name: '' }]);
   const removeUtensil = (index: number) => setUtensils(utensils.filter((_, i) => i !== index));
+
+  const restoreVersion = (version: RecipeVersion) => {
+    setTitle(version.title);
+    setDescription(version.description ?? '');
+    setPrepTime(String(version.prep_time));
+    setServings(String(version.servings));
+  };
+
+  const updateStep = (index: number, value: string) => {
+    const updated = [...steps];
+    updated[index] = value;
+    setSteps(updated);
+  };
+  const addStep = () => setSteps([...steps, '']);
+  const removeStep = (index: number) => setSteps(steps.filter((_, i) => i !== index));
 
   const saveRecipe = async () => {
     if (!title.trim()) { setError('Bitte einen Titel eingeben'); return; }
@@ -211,6 +239,16 @@ export const EditRecipeScreen = ({ route }: any) => {
         );
       }
 
+      await supabase.from('recipe_steps').delete().eq('recipe_id', recipeId);
+      const validSteps = steps.map(s => s.trim()).filter(Boolean);
+      if (validSteps.length > 0) {
+        await supabase.from('recipe_steps').insert(
+          validSteps.map((instruction, index) => ({
+            recipe_id: recipeId, step_number: index + 1, instruction,
+          }))
+        );
+      }
+
       if (imageBase64) {
         const publicUrl = await uploadImage(recipeId, imageBase64);
         if (publicUrl) {
@@ -251,6 +289,35 @@ export const EditRecipeScreen = ({ route }: any) => {
       </View>
 
       {error && <Text style={styles.errorText}>{error}</Text>}
+
+      {versions.length > 0 && (
+        <>
+          <Text style={[styles.sectionTitle, { color: theme.subtext }]}>Versionsverlauf</Text>
+          <View style={[styles.section, { backgroundColor: theme.card }]}>
+            {versions.map((v, i) => {
+              const d = new Date(v.created_at);
+              const label = `V ${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+              return (
+                <View
+                  key={v.id}
+                  style={[styles.versionRow, i < versions.length - 1 && { borderBottomWidth: 0.5, borderBottomColor: theme.border }]}
+                >
+                  <View style={styles.versionInfo}>
+                    <Text style={[styles.versionLabel, { color: theme.text }]}>{label}</Text>
+                    <Text style={[styles.versionMeta, { color: theme.subtext }]}>{v.title}</Text>
+                  </View>
+                  <TouchableOpacity
+                    style={[styles.versionLoadBtn, { borderColor: theme.border }]}
+                    onPress={() => restoreVersion(v)}
+                  >
+                    <Text style={[styles.versionLoadBtnText, { color: theme.text }]}>Laden</Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            })}
+          </View>
+        </>
+      )}
 
       <Text style={[styles.sectionTitle, { color: theme.subtext }]}>Bild</Text>
       <View style={[styles.section, { backgroundColor: theme.card }]}>
@@ -352,6 +419,31 @@ export const EditRecipeScreen = ({ route }: any) => {
         </TouchableOpacity>
       </View>
 
+      <Text style={[styles.sectionTitle, { color: theme.subtext }]}>Kochschritte</Text>
+      <View style={[styles.section, { backgroundColor: theme.card }]}>
+        {steps.map((step, index) => (
+          <View key={index} style={styles.stepRow}>
+            <Text style={[styles.stepNumber, { color: theme.subtext }]}>{index + 1}.</Text>
+            <TextInput
+              style={[inputStyle, styles.stepInput]}
+              placeholder={`Schritt ${index + 1} beschreiben…`}
+              placeholderTextColor={theme.subtext}
+              value={step}
+              onChangeText={(value) => updateStep(index, value)}
+              multiline
+            />
+            {steps.length > 1 && (
+              <TouchableOpacity onPress={() => removeStep(index)}>
+                <Text style={styles.removeButton}>✕</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        ))}
+        <TouchableOpacity style={[styles.addButton, { borderColor: theme.border }]} onPress={addStep}>
+          <Text style={[styles.addButtonText, { color: theme.subtext }]}>+ Schritt hinzufügen</Text>
+        </TouchableOpacity>
+      </View>
+
       <View style={{ height: 40 }} />
     </ScrollView>
   );
@@ -381,7 +473,16 @@ const styles = StyleSheet.create({
   suggestionUnit: { fontSize: 13 },
   addButton: { padding: 10, alignItems: 'center', borderWidth: 1, borderRadius: 8, borderStyle: 'dashed', marginTop: 4 },
   addButtonText: { fontSize: 14 },
+  stepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginBottom: 4 },
+  stepNumber: { fontSize: 15, paddingTop: 12, width: 20 },
+  stepInput: { flex: 1, marginBottom: 0, minHeight: 60, textAlignVertical: 'top' },
   imageUploadButton: { height: 180, borderWidth: 1, borderRadius: 8, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   imageUploadText: { fontSize: 16 },
   previewImage: { width: '100%', height: '100%' },
+  versionRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
+  versionInfo: { flex: 1 },
+  versionLabel: { fontSize: 15, fontWeight: '500' },
+  versionMeta: { fontSize: 13, marginTop: 2 },
+  versionLoadBtn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, borderWidth: 1 },
+  versionLoadBtnText: { fontSize: 14, fontWeight: '500' },
 });
