@@ -1,8 +1,9 @@
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, Image, TextInput, Alert, KeyboardAvoidingView, Platform } from 'react-native';
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useNavigation } from '@react-navigation/native';
 import { useRating } from '../hooks/useRating';
+import { useComments } from '../hooks/useComments';
 import { useTheme } from '../lib/SettingsContext';
 
 const formatAmount = (amount: number, scale: number): string => {
@@ -24,6 +25,10 @@ export const RecipeDetailScreen = ({ route }: any) => {
   const navigation = useNavigation();
   const theme = useTheme();
   const { userRating, averageRating, ratingCount, submitRating, deleteRating } = useRating(recipeId);
+  const { comments, currentUserId, submit: submitComment, remove: removeComment, report: reportComment } = useComments(recipeId);
+  const [commentText, setCommentText] = useState('');
+  const [note, setNote] = useState('');
+  const [noteSaved, setNoteSaved] = useState(false);
 
   useEffect(() => {
     const loadRecipeDetails = async () => {
@@ -43,6 +48,16 @@ export const RecipeDetailScreen = ({ route }: any) => {
         const { data: { user } } = await supabase.auth.getUser();
         if (user && recipeData?.created_by === user.id) setIsOwnRecipe(true);
 
+        if (user) {
+          const { data: prefData } = await supabase
+            .from('user_recipe_preferences')
+            .select('note')
+            .eq('user_id', user.id)
+            .eq('recipe_id', recipeId)
+            .maybeSingle();
+          if (prefData?.note) setNote(prefData.note);
+        }
+
         if (recipeData?.created_by) {
           const { data: profileData } = await supabase
             .from('profiles')
@@ -59,6 +74,16 @@ export const RecipeDetailScreen = ({ route }: any) => {
     };
     loadRecipeDetails();
   }, [recipeId]);
+
+  const saveNote = async () => {
+    if (!currentUserId) return;
+    await supabase
+      .from('user_recipe_preferences')
+      .upsert({ user_id: currentUserId, recipe_id: recipeId, note: note.trim() || null },
+               { onConflict: 'user_id,recipe_id' });
+    setNoteSaved(true);
+    setTimeout(() => setNoteSaved(false), 2000);
+  };
 
   if (loading) {
     return (
@@ -196,6 +221,102 @@ export const RecipeDetailScreen = ({ route }: any) => {
         >
           <Text style={[styles.cookButtonText, { color: theme.bg }]}>Jetzt nachkochen</Text>
         </TouchableOpacity>
+
+        {/* Meine Notiz */}
+        {currentUserId && (
+          <>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>Meine Notiz</Text>
+            <View style={[styles.noteBox, { backgroundColor: theme.card }]}>
+              <TextInput
+                style={[styles.noteInput, { color: theme.text }]}
+                placeholder="Persönliche Notiz zum Rezept…"
+                placeholderTextColor={theme.subtext}
+                value={note}
+                onChangeText={text => { setNote(text); setNoteSaved(false); }}
+                multiline
+                maxLength={1000}
+              />
+              <TouchableOpacity
+                style={[styles.noteSaveBtn, { backgroundColor: theme.accent }]}
+                onPress={saveNote}
+              >
+                <Text style={[styles.noteSaveBtnText, { color: theme.bg }]}>
+                  {noteSaved ? 'Gespeichert ✓' : 'Speichern'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        )}
+
+        {/* Kommentare */}
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>
+          Kommentare{comments.length > 0 ? ` (${comments.length})` : ''}
+        </Text>
+
+        {comments.map(c => (
+          <View key={c.id} style={[styles.commentCard, { backgroundColor: theme.card }]}>
+            <View style={styles.commentHeader}>
+              <Text style={[styles.commentAuthor, { color: theme.text }]}>
+                {c.username}
+              </Text>
+              <Text style={[styles.commentDate, { color: theme.subtext }]}>
+                {new Date(c.created_at).toLocaleDateString('de-DE')}
+              </Text>
+            </View>
+            <Text style={[styles.commentBody, { color: theme.text }]}>{c.body}</Text>
+            {c.user_id === currentUserId ? (
+              <TouchableOpacity onPress={() => Alert.alert(
+                'Kommentar löschen',
+                'Möchtest du diesen Kommentar wirklich löschen?',
+                [
+                  { text: 'Abbrechen', style: 'cancel' },
+                  { text: 'Löschen', style: 'destructive', onPress: () => removeComment(c.id) },
+                ],
+              )}>
+                <Text style={[styles.commentAction, { color: theme.subtext }]}>Löschen</Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity onPress={async () => {
+                const result = await reportComment(c.id);
+                if (result === 'ok') Alert.alert('Gemeldet', 'Der Kommentar wurde gemeldet. Danke.');
+                else if (result === 'already') Alert.alert('Bereits gemeldet', 'Du hast diesen Kommentar bereits gemeldet.');
+                else Alert.alert('Fehler', 'Meldung konnte nicht gespeichert werden.');
+              }}>
+                <Text style={[styles.commentAction, { color: theme.subtext }]}>Melden</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        ))}
+
+        {currentUserId ? (
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <View style={[styles.commentInputRow, { backgroundColor: theme.card }]}>
+              <TextInput
+                style={[styles.commentInput, { color: theme.text }]}
+                placeholder="Kommentar schreiben…"
+                placeholderTextColor={theme.subtext}
+                value={commentText}
+                onChangeText={setCommentText}
+                multiline
+                maxLength={500}
+              />
+              <TouchableOpacity
+                style={[styles.commentSendBtn, { backgroundColor: theme.accent }]}
+                onPress={async () => {
+                  const ok = await submitComment(commentText);
+                  if (ok) setCommentText('');
+                }}
+                disabled={!commentText.trim()}
+              >
+                <Text style={[styles.commentSendText, { color: theme.bg }]}>Senden</Text>
+              </TouchableOpacity>
+            </View>
+          </KeyboardAvoidingView>
+        ) : (
+          <Text style={[styles.commentLoginHint, { color: theme.subtext }]}>
+            Melde dich an, um zu kommentieren.
+          </Text>
+        )}
       </View>
     </ScrollView>
   );
@@ -244,4 +365,19 @@ const styles = StyleSheet.create({
   servingsBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   servingsBtnText: { fontSize: 20, lineHeight: 24 },
   servingsCount: { fontSize: 18, fontWeight: '500', minWidth: 28, textAlign: 'center' },
+  commentCard: { borderRadius: 10, padding: 12, marginBottom: 10 },
+  commentHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
+  commentAuthor: { fontSize: 14, fontWeight: '600' },
+  commentDate: { fontSize: 12 },
+  commentBody: { fontSize: 15, lineHeight: 20 },
+  commentAction: { fontSize: 12, marginTop: 6, textDecorationLine: 'underline' },
+  commentInputRow: { flexDirection: 'row', borderRadius: 10, padding: 10, marginTop: 8, gap: 8, alignItems: 'flex-end' },
+  commentInput: { flex: 1, fontSize: 15, minHeight: 40, maxHeight: 100 },
+  commentSendBtn: { borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10 },
+  commentSendText: { fontSize: 14, fontWeight: '600' },
+  commentLoginHint: { fontSize: 14, fontStyle: 'italic', marginTop: 8, marginBottom: 16 },
+  noteBox: { borderRadius: 10, padding: 12, marginBottom: 24 },
+  noteInput: { fontSize: 15, minHeight: 80, textAlignVertical: 'top', lineHeight: 22 },
+  noteSaveBtn: { alignSelf: 'flex-end', borderRadius: 8, paddingHorizontal: 16, paddingVertical: 8, marginTop: 8 },
+  noteSaveBtnText: { fontSize: 14, fontWeight: '600' },
 });
