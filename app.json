@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "scheme": "matchmymeal",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/match-my-meal-icon-ios-3x.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
@@ -18,8 +18,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "foregroundImage": "./assets/match-my-meal-symbol-reverse-3x.png",
+        "backgroundColor": "#1a1a1a"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
