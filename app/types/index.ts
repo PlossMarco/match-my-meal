@@ -94,3 +94,34 @@ export interface Swipe {
 
 // Typ Alias für Swipe Richtungen – wird in useSwipe und SwipeScreen verwendet
 export type SwipeDirection = 'left' | 'right';
+
+// Kochschritt aus der recipe_steps Tabelle
+export interface RecipeStep {
+  id: string;
+  recipe_id: string;
+  step_number: number;
+  instruction: string;
+  created_at: string;
+}
+
+// Benutzerprofil aus der profiles Tabelle
+export interface Profile {
+  id: string;        // entspricht auth.users.id
+  username: string;
+  created_at: string;
+}
+
+// Gespeicherte Version eines Rezepts aus der recipe_versions Tabelle
+export interface RecipeVersion {
+  id: string;
+  recipe_id: string;
+  version_number: number;
+  title: string;
+  description?: string;
+  prep_time: number;
+  servings: number;
+  vegan: boolean;
+  can_be_vegan: boolean;
+  score: number;
+  created_at: string;
+}
