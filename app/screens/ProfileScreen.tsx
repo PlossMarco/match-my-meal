@@ -7,7 +7,7 @@ import { fonts } from '../lib/theme';
 import { useProfile } from '../hooks/useProfile';
 
 const APP_VERSION = '1.0.0';
-const FEEDBACK_EMAIL = 'feedback@rezept-app.de';
+const FEEDBACK_EMAIL = 'support@matchmymeal.app';
 
 export const ProfileScreen = () => {
   const navigation = useNavigation<any>();
