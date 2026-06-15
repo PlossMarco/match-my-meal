@@ -1,5 +1,5 @@
-import React from 'react';
-import { Linking } from 'react-native';
+import React, { Component } from 'react';
+import { Linking, View, Text, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -47,6 +47,55 @@ const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+  error: Error | null;
+}
+
+class ErrorBoundary extends Component<{ children: React.ReactNode }, ErrorBoundaryState> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error) {
+    console.error('App crashed:', error);
+  }
+
+  resetError = () => {
+    this.setState({ hasError: false, error: null });
+  };
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <View style={{ flex: 1, backgroundColor: '#fff', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+          <Text style={{ fontSize: 20, fontWeight: 'bold', marginBottom: 12, color: '#e24b4a' }}>
+            Oops! Ein Fehler ist aufgetreten
+          </Text>
+          <ScrollView style={{ maxHeight: 200, marginBottom: 20 }}>
+            <Text style={{ fontSize: 12, color: '#666', fontFamily: 'monospace' }}>
+              {this.state.error?.message}
+            </Text>
+          </ScrollView>
+          <TouchableOpacity
+            style={{ backgroundColor: '#6F9D2E', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 8 }}
+            onPress={this.resetError}
+          >
+            <Text style={{ color: '#fff', fontWeight: '600' }}>Neu starten</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
+    return this.props.children;
+  }
+}
 
 const TAB_ICONS: Record<string, [IoniconName, IoniconName]> = {
   Entdecken:      ['restaurant-outline',   'restaurant'],
@@ -142,37 +191,37 @@ export default function App() {
   if (!fontsLoaded) return null;
 
   return (
-    // PreferencesProvider wrapping die gesamte App
-    // Macht Präferenzen und ausgeblendete Rezepte global verfügbar
-    <SettingsProvider>
-    <PreferencesProvider>
-      <NavigationContainer>
-        {/* headerShown: false versteckt den Standard Navigation Header */}
-        <Stack.Navigator screenOptions={{ headerShown: false }}>
-          {isResettingPassword ? (
-            <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
-          ) : isLoggedIn ? (
-            <>
-              <Stack.Screen name="Main" component={TabNavigator} />
-              <Stack.Screen name="RecipeDetail" component={RecipeDetailScreen} />
-              <Stack.Screen name="CreateRecipe" component={CreateRecipeScreen} />
-              <Stack.Screen name="EditRecipe" component={EditRecipeScreen} />
-              <Stack.Screen name="DietPreferences" component={DietPreferencesScreen} />
-              <Stack.Screen name="HiddenRecipes" component={HiddenRecipesScreen} />
-              <Stack.Screen name="Account" component={AccountScreen} />
-              <Stack.Screen name="Cooking" component={CookingScreen} />
-              <Stack.Screen name="GroupDetail" component={GroupDetailScreen} />
-              <Stack.Screen name="GroupSwipe" component={GroupSwipeScreen} />
-              <Stack.Screen name="GroupMatches" component={GroupMatchesScreen} />
-              <Stack.Screen name="GroupPreferences" component={GroupPreferencesScreen} />
-              <Stack.Screen name="Paywall" component={PaywallScreen} options={{ presentation: 'modal' }} />
-            </>
-          ) : (
-            <Stack.Screen name="Login" component={LoginScreen} />
-          )}
-        </Stack.Navigator>
-      </NavigationContainer>
-    </PreferencesProvider>
-    </SettingsProvider>
+    <ErrorBoundary>
+      <SettingsProvider>
+        <PreferencesProvider>
+          <NavigationContainer>
+            {/* headerShown: false versteckt den Standard Navigation Header */}
+            <Stack.Navigator screenOptions={{ headerShown: false }}>
+              {isResettingPassword ? (
+                <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
+              ) : isLoggedIn ? (
+                <>
+                  <Stack.Screen name="Main" component={TabNavigator} />
+                  <Stack.Screen name="RecipeDetail" component={RecipeDetailScreen} />
+                  <Stack.Screen name="CreateRecipe" component={CreateRecipeScreen} />
+                  <Stack.Screen name="EditRecipe" component={EditRecipeScreen} />
+                  <Stack.Screen name="DietPreferences" component={DietPreferencesScreen} />
+                  <Stack.Screen name="HiddenRecipes" component={HiddenRecipesScreen} />
+                  <Stack.Screen name="Account" component={AccountScreen} />
+                  <Stack.Screen name="Cooking" component={CookingScreen} />
+                  <Stack.Screen name="GroupDetail" component={GroupDetailScreen} />
+                  <Stack.Screen name="GroupSwipe" component={GroupSwipeScreen} />
+                  <Stack.Screen name="GroupMatches" component={GroupMatchesScreen} />
+                  <Stack.Screen name="GroupPreferences" component={GroupPreferencesScreen} />
+                  <Stack.Screen name="Paywall" component={PaywallScreen} options={{ presentation: 'modal' }} />
+                </>
+              ) : (
+                <Stack.Screen name="Login" component={LoginScreen} />
+              )}
+            </Stack.Navigator>
+          </NavigationContainer>
+        </PreferencesProvider>
+      </SettingsProvider>
+    </ErrorBoundary>
   );
 }

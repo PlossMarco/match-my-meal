@@ -230,11 +230,11 @@ export const GroupDetailScreen = () => {
   const handleArchive = () => {
     Alert.alert(
       'Sitzung abschließen',
-      'Die Gruppe wird archiviert und erscheint nicht mehr in der Übersicht. Matches bleiben gespeichert.',
+      'Die Gruppe wird deaktiviert und erscheint nicht mehr in der Übersicht. Matches bleiben gespeichert.',
       [
         { text: 'Abbrechen', style: 'cancel' },
         {
-          text: 'Archivieren',
+          text: 'Abschließen',
           onPress: async () => {
             setArchiving(true);
             await supabase
@@ -498,7 +498,7 @@ export const GroupDetailScreen = () => {
                 disabled={archiving}
               >
                 <Text style={styles.archiveBtnText}>
-                  {archiving ? 'Wird archiviert…' : 'Sitzung abschließen'}
+                  {archiving ? 'Wird abgeschlossen…' : 'Sitzung abschließen'}
                 </Text>
               </TouchableOpacity>
             )}

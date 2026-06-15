@@ -31,6 +31,12 @@
     },
     "plugins": [
       "expo-font"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "29dad986-1bf7-4b8f-8c81-0cedfb149e41"
+      }
+    },
+    "owner": "marplo"
   }
 }

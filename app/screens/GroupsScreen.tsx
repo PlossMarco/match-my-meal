@@ -153,7 +153,7 @@ export const GroupsScreen = () => {
             </View>
             <Text style={[styles.typeHint, { color: theme.subtext }]}>
               {groupType === 'temporary'
-                ? 'Einmalig – wird nach dem Swipen archiviert.'
+                ? 'Einmalig – wird nach dem Swipen deaktiviert.'
                 : 'Bleibt bestehen für regelmäßige Abstimmungen.'}
             </Text>
             <TouchableOpacity

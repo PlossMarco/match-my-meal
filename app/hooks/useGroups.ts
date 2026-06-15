@@ -115,6 +115,9 @@ export const useGroups = () => {
   };
 
   const deleteGroup = async (groupId: string) => {
+    await supabase.from('group_swipes').delete().eq('group_id', groupId);
+    await supabase.from('group_preferences').delete().eq('group_id', groupId);
+    await supabase.from('group_members').delete().eq('group_id', groupId);
     await supabase.from('groups').delete().eq('id', groupId);
     setGroups(prev => prev.filter(g => g.id !== groupId));
   };
