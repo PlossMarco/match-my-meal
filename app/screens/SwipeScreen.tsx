@@ -35,7 +35,12 @@ export const SwipeScreen = () => {
   } = usePreferencesContext();
 
   const excludedIds = [...(hiddenRecipeIds ?? []), ...(favoriteRecipeIds ?? [])];
-  const { recipes, loading, error, reload } = useRecipes(preferences, excludedIds);
+  const { recipes, loading, error, reload, loadMore, hasMore } = useRecipes(
+    preferences,
+    excludedIds,
+    'best',
+    true, // enableInfiniteScroll
+  );
   const { handleSwipe, showHidePrompt, hideRecipe, dismissPrompt } = useSwipe(
     hideRecipeInContext,
     addFavoriteRecipeId,
@@ -274,11 +279,19 @@ export const SwipeScreen = () => {
             if (!checkFavoriteLimit()) return;
             currentIndexRef.current = index + 1;
             handleSwipe(recipes[index].id, 'left');
+            // Lade mehr Rezepte wenn wenig übrig (Infinite Scroll)
+            if (hasMore && index >= recipes.length - 10) {
+              loadMore();
+            }
           }}
           onSwipedLeft={(index) => {
             if (!recipes[index]) return;
             currentIndexRef.current = index + 1;
             handleSwipe(recipes[index].id, 'right');
+            // Lade mehr Rezepte wenn wenig übrig (Infinite Scroll)
+            if (hasMore && index >= recipes.length - 10) {
+              loadMore();
+            }
           }}
           onSwipedAll={() => {
             setCardStartIndex(0);

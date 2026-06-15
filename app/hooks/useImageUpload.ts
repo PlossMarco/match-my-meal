@@ -26,7 +26,7 @@ export const useImageUpload = () => {
         mediaTypes: ['images'],
         allowsEditing: true,
         aspect: [4, 3],   // Seitenverhältnis für Rezeptbilder
-        quality: 0.5,     // Niedrigere Qualität verhindert Memory Crash
+        quality: 0.3,     // Aggressive Kompression für kleinere File-Size
         base64: true,     // Base64 direkt vom ImagePicker
       });
 
@@ -34,6 +34,13 @@ export const useImageUpload = () => {
 
       const image = result.assets[0];
       if (!image.base64) return null;
+
+      // Größen-Check: Base64 sollte nicht > 5MB sein
+      const base64Length = image.base64.length * 0.75; // Ungefähre Byte-Größe
+      if (base64Length > 5 * 1024 * 1024) {
+        console.warn('Image zu groß, versuche nochmal mit weniger Qualität');
+        return null;
+      }
 
       // Nur lokale Daten zurückgeben – noch kein Upload
       return { uri: image.uri, base64: image.base64 };

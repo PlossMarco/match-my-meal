@@ -33,6 +33,7 @@ export const RecipeDetailScreen = ({ route }: any) => {
   const [noteSaved, setNoteSaved] = useState(false);
   const [alternatives, setAlternatives] = useState<Record<string, any[]>>({});
   const [showVeganMode, setShowVeganMode] = useState(false);
+  const [imageLoading, setImageLoading] = useState(true);
   const { isPro } = usePurchases();
 
   useEffect(() => {
@@ -49,6 +50,7 @@ export const RecipeDetailScreen = ({ route }: any) => {
         setServings(recipeData?.servings ?? 1);
         setIngredients(ingredientsData || []);
         setUtensils(utensilsData || []);
+        setImageLoading(true);
 
         // Vegane Alternativen global via ingredient_suggestions + Creator-Ausschlüsse laden
         if (recipeData?.can_be_vegan && !recipeData?.vegan) {
@@ -158,7 +160,20 @@ export const RecipeDetailScreen = ({ route }: any) => {
     <ScrollView style={[styles.container, { backgroundColor: theme.bg }]}>
       <View>
         {recipe.image_url ? (
-          <Image source={{ uri: recipe.image_url }} style={styles.recipeImage} />
+          <>
+            {imageLoading && (
+              <View style={[styles.imagePlaceholder, { backgroundColor: theme.card }]}>
+                <ActivityIndicator size="large" color={theme.text} />
+              </View>
+            )}
+            <Image
+              source={{ uri: recipe.image_url }}
+              style={[styles.recipeImage, imageLoading && { display: 'none' }]}
+              onLoadStart={() => setImageLoading(true)}
+              onLoadEnd={() => setImageLoading(false)}
+              onError={() => setImageLoading(false)}
+            />
+          </>
         ) : (
           <View style={[styles.imagePlaceholder, { backgroundColor: theme.card }]}>
             <Text style={styles.emoji}>🍽️</Text>
