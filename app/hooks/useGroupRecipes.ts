@@ -127,12 +127,12 @@ export const useGroupRecipes = (groupId: string, excludedIds: string[] = []) => 
 
       // Bereits geswifte in dieser Gruppe ausschließen
       if (alreadySwiped.length > 0) {
-        query = query.not('id', 'in', `(${alreadySwiped.join(',')})`);
+        query = query.not('id', 'in', alreadySwiped);
       }
 
       // Vom Aufrufer übergebene IDs ausschließen (z.B. eigene Favoriten)
       if (excludedIds.length > 0) {
-        query = query.not('id', 'in', `(${excludedIds.join(',')})`);
+        query = query.not('id', 'in', excludedIds);
       }
 
       // Kombinierte Diätpräferenzen anwenden

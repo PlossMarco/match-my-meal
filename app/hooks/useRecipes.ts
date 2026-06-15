@@ -26,34 +26,50 @@ export const useRecipes = (
   preferences?: Preferences,
   hiddenRecipeIds: string[] = [],
   versionDisplay: VersionDisplay = 'best',
+  enableInfiniteScroll = false,
 ) => {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(true);
+  const [snapshotTimestamp, setSnapshotTimestamp] = useState<string | null>(null);
+  const [offset, setOffset] = useState(0);
+
+  const PAGE_SIZE = 20;
 
   // join() für stabilen Dep-Vergleich – Array-Referenz wäre bei jedem Render neu
   const excludedKey = hiddenRecipeIds.join(',');
 
-  const loadRecipes = useCallback(async (isReload = false) => {
+  const loadRecipes = useCallback(async (isReload = false, isLoadMore = false) => {
     try {
-      if (!isReload) setLoading(true);
+      if (!isReload && !isLoadMore) setLoading(true);
 
       const { data: { user } } = await supabase.auth.getUser();
+
+      // Timestamp-Snapshot beim ersten Load – verhindert Reihenfolgenwechsel bei neuen Rezepten
+      let currentSnapshot = snapshotTimestamp;
+      if (!snapshotTimestamp && enableInfiniteScroll) {
+        currentSnapshot = new Date().toISOString();
+        setSnapshotTimestamp(currentSnapshot);
+      }
 
       // Basisabfrage – ohne feste Sortierung, da wir gewichtet shufflen
       let query = supabase
         .from('recipes')
         .select('*');
 
-      // Eigene Rezepte ausblenden – im Gruppen-Algorithmus später als implizites Like behandeln
-      // WICHTIG: neq() schließt auch NULL-Zeilen aus (SQL: NULL != id = NULL, nicht TRUE)
-      // Daher explizit: created_by != user.id ODER created_by IS NULL
+      // Eigene Rezepte ausblenden
       if (user) {
         query = query.or(`created_by.neq.${user.id},created_by.is.null`);
       }
 
       if (hiddenRecipeIds.length > 0) {
-        query = query.not('id', 'in', `(${hiddenRecipeIds.join(',')})`);
+        query = query.not('id', 'in', hiddenRecipeIds);
+      }
+
+      // Nur Rezepte vom Snapshot-Zeitpunkt oder älter (konsistente Reihenfolge)
+      if (currentSnapshot && enableInfiniteScroll) {
+        query = query.lte('created_at', currentSnapshot);
       }
 
       if (preferences) {
@@ -72,10 +88,20 @@ export const useRecipes = (
         if (preferences.max_prep_time) query = query.lte('prep_time', preferences.max_prep_time);
       }
 
+      // Pagination: limit + offset für Infinite Scroll
+      if (enableInfiniteScroll) {
+        query = query.order('created_at', { ascending: false }).range(offset, offset + PAGE_SIZE - 1);
+      }
+
       const { data, error } = await query;
       if (error) throw error;
 
       const baseRecipes: Recipe[] = data || [];
+
+      // Prüfe ob noch mehr Rezepte verfügbar sind
+      if (enableInfiniteScroll) {
+        setHasMore(baseRecipes.length === PAGE_SIZE);
+      }
 
       // Versionen laden und Karten basierend auf versionDisplay zusammenstellen
       let recipes: Recipe[] = baseRecipes;
@@ -127,7 +153,19 @@ export const useRecipes = (
       }
 
       // Gewicht: 1 / 2^dislike_count → 0 Dislikes = 1.0, 1 = 0.5, 2 = 0.25, …
-      setRecipes(weightedShuffle(recipes, r => 1 / Math.pow(2, dislikeMap[r.id] ?? 0)));
+      const weighted = weightedShuffle(recipes, r => 1 / Math.pow(2, dislikeMap[r.id] ?? 0));
+
+      // Bei loadMore: an bestehende hinzufügen, sonst ersetzen
+      if (isLoadMore && enableInfiniteScroll) {
+        setRecipes(prev => [...prev, ...weighted]);
+        setOffset(prev => prev + PAGE_SIZE);
+      } else {
+        setRecipes(weighted);
+        if (!enableInfiniteScroll) {
+          // Ohne Infinite Scroll: gleich alle nachladen wie vorher
+          setOffset(0);
+        }
+      }
     } catch (err) {
       setError('Rezepte konnten nicht geladen werden');
       console.error(err);
@@ -151,12 +189,20 @@ export const useRecipes = (
     preferences?.max_prep_time,
     excludedKey,
     versionDisplay,
+    enableInfiniteScroll,
+    snapshotTimestamp,
+    offset,
   ]);
 
   useEffect(() => {
     loadRecipes();
   }, [loadRecipes]);
 
+  const loadMore = useCallback(async () => {
+    if (!hasMore || loading) return;
+    await loadRecipes(false, true);
+  }, [hasMore, loading, loadRecipes]);
+
   // reload wird im SwipeScreen aufgerufen wenn alle Karten geswiped wurden
-  return { recipes, loading, error, reload: loadRecipes };
+  return { recipes, loading, error, reload: loadRecipes, loadMore, hasMore };
 };

@@ -17,14 +17,14 @@ export const useSwipe = (
 
     // Hinweis: 'left' = gemocht, 'right' = nicht gemocht
     // Weil react-native-deck-swiper onSwipedRight und onSwipedLeft vertauscht hat
-    // Vorhandenen Swipe entfernen (Unique-Constraint), dann neu einfügen
-    await supabase.from('swipes').delete()
-      .eq('user_id', user.id).eq('recipe_id', recipeId);
-
+    // UPSERT ist atomic (kein Race-Condition-Risiko wie Delete + Insert)
     const { error: swipeError } = await supabase
-      .from('swipes').insert({ user_id: user.id, recipe_id: recipeId, direction });
+      .from('swipes')
+      .upsert({ user_id: user.id, recipe_id: recipeId, direction }, {
+        onConflict: 'user_id,recipe_id',
+      });
     if (swipeError) {
-      console.error('Swipe insert error:', swipeError.code, swipeError.message);
+      console.error('Swipe upsert error:', swipeError.code, swipeError.message);
       return;
     }
 
