@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { LogoWatermark } from '../components/LogoWatermark';
 import {
   View,
@@ -11,9 +11,13 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useRanking, RankedRecipe } from '../hooks/useRanking';
-import { useTheme } from '../lib/SettingsContext';
+import { useUserRanking, RankedUser } from '../hooks/useUserRanking';
+import { useTheme, useSettings } from '../lib/SettingsContext';
+import { supabase } from '../lib/supabase';
 import { fonts } from '../lib/theme';
 
+type RankingView = 'rezepte' | 'nutzer';
+type UserSort = 'total' | 'avg' | 'best';
 type Category = 'alle' | 'vegan' | 'vegetarisch' | 'glutenfrei' | 'newcomer'
   | 'high_protein' | 'high_fiber' | 'anti_inflammatory';
 
@@ -37,11 +41,54 @@ const stars = (avg: number) => {
   return `★ ${avg.toFixed(1)}`;
 };
 
+const USER_SORT_OPTIONS: { key: UserSort; label: string }[] = [
+  { key: 'total', label: 'Gesamt' },
+  { key: 'avg',   label: 'Schnitt' },
+  { key: 'best',  label: 'Einzeln' },
+];
+
 export const RankingScreen = () => {
-  const { ranked, loading, error } = useRanking();
+  const { ranked, loading: recipeLoading, error: recipeError } = useRanking();
+  const { users, loading: userLoading, error: userError } = useUserRanking();
+  const [view, setView] = useState<RankingView>('rezepte');
+  const [userSort, setUserSort] = useState<UserSort>('total');
   const [category, setCategory] = useState<Category>('alle');
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const navigation = useNavigation<any>();
   const theme = useTheme();
+  const { settings } = useSettings();
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setCurrentUserId(session?.user?.id ?? null);
+    });
+  }, []);
+
+  const loading = view === 'rezepte' ? recipeLoading : userLoading;
+  const error = view === 'rezepte' ? recipeError : userError;
+
+  const sortedUsers = useMemo(() => {
+    const copy = [...users];
+    if (userSort === 'total') return copy.sort((a, b) => b.total_score - a.total_score);
+    if (userSort === 'avg')   return copy.sort((a, b) => b.avg_score - a.avg_score);
+    return copy.sort((a, b) => b.best_score - a.best_score);
+  }, [users, userSort]);
+
+  // Eigene Position im Nutzer-Ranking (ändert sich je nach Sort)
+  const myUserRank = useMemo(() => {
+    if (!currentUserId) return null;
+    const idx = sortedUsers.findIndex(u => u.user_id === currentUserId);
+    if (idx === -1) return null;
+    return { rank: idx + 1, entry: sortedUsers[idx] };
+  }, [sortedUsers, currentUserId]);
+
+  // Bestes eigenes Rezept im globalen Rezept-Ranking
+  const myRecipeRank = useMemo(() => {
+    if (!currentUserId) return null;
+    const idx = ranked.findIndex(r => r.created_by === currentUserId);
+    if (idx === -1) return null;
+    return { rank: idx + 1, entry: ranked[idx] };
+  }, [ranked, currentUserId]);
 
   const filtered = useMemo(() => {
     const now = Date.now();
@@ -57,21 +104,40 @@ export const RankingScreen = () => {
     });
   }, [ranked, category]);
 
-  if (loading) {
-    return (
-      <View style={[styles.centered, { backgroundColor: theme.bg }]}>
-        <ActivityIndicator size="large" color={theme.text} />
-      </View>
-    );
-  }
+  const renderUserItem = ({ item, index }: { item: RankedUser; index: number }) => {
+    const rank = index + 1;
+    const medalColor = rank === 1 ? '#FFD700' : rank === 2 ? '#C0C0C0' : rank === 3 ? '#CD7F32' : theme.border;
+    const mainScore = userSort === 'total' ? item.total_score : userSort === 'avg' ? item.avg_score : item.best_score;
+    const subLabel = userSort === 'best' ? item.best_recipe_title : `${item.recipe_count} Rezept${item.recipe_count === 1 ? '' : 'e'}`;
 
-  if (error) {
     return (
-      <View style={[styles.centered, { backgroundColor: theme.bg }]}>
-        <Text style={styles.errorText}>{error}</Text>
+      <View style={[styles.card, { backgroundColor: theme.card }]}>
+        <View style={[styles.rankBadge, { backgroundColor: medalColor }]}>
+          <Text style={[styles.rankText, { color: theme.text }]}>{rank}</Text>
+        </View>
+        <View style={styles.cardContent}>
+          <View style={styles.cardHeader}>
+            <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>{item.username}</Text>
+            <View style={[styles.scorePill, mainScore > 0 ? styles.scorePillActive : { backgroundColor: theme.border }]}>
+              <Text style={[styles.scoreText, { color: theme.subtext }]}>{mainScore} Pkt</Text>
+            </View>
+          </View>
+          <View style={styles.userMeta}>
+            <Text style={[styles.metaText, { color: theme.subtext }]} numberOfLines={1}>{subLabel}</Text>
+            {userSort !== 'total' && (
+              <Text style={[styles.metaText, { color: theme.subtext }]}>Gesamt {item.total_score} Pkt</Text>
+            )}
+          </View>
+          {userSort !== 'avg' && (
+            <View style={styles.userScoreRow}>
+              <Text style={[styles.metaText, { color: theme.subtext }]}>⌀ {item.avg_score} Pkt</Text>
+              <Text style={[styles.metaText, { color: theme.subtext }]}>Best {item.best_score} Pkt</Text>
+            </View>
+          )}
+        </View>
       </View>
     );
-  }
+  };
 
   const renderItem = ({ item, index }: { item: RankedRecipe; index: number }) => {
     const rank = index + 1;
@@ -123,43 +189,141 @@ export const RankingScreen = () => {
       <LogoWatermark />
       <Text style={[styles.header, { color: theme.text }]}>Ranking</Text>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.filterRow}
-      >
-        {CATEGORIES.map(c => (
+      {/* View-Toggle: Rezepte / Nutzer */}
+      <View style={[styles.viewToggle, { backgroundColor: theme.card }]}>
+        {(['rezepte', 'nutzer'] as RankingView[]).map(v => (
           <TouchableOpacity
-            key={c.key}
-            style={[
-              styles.filterChip,
-              { backgroundColor: theme.card },
-              category === c.key && { backgroundColor: theme.text },
-            ]}
-            onPress={() => setCategory(c.key)}
+            key={v}
+            style={[styles.viewToggleBtn, view === v && { backgroundColor: theme.text }]}
+            onPress={() => setView(v)}
           >
-            <Text style={[
-              styles.filterText,
-              { color: theme.subtext },
-              category === c.key && { color: theme.bg, fontWeight: '500' },
-            ]}>
-              {c.label}
+            <Text style={[styles.viewToggleText, { color: view === v ? theme.bg : theme.subtext }]}>
+              {v === 'rezepte' ? 'Rezepte' : 'Nutzer'}
             </Text>
           </TouchableOpacity>
         ))}
-      </ScrollView>
+      </View>
 
-      {filtered.length === 0 ? (
+      {loading ? (
         <View style={styles.centered}>
-          <Text style={[styles.emptyText, { color: theme.subtext }]}>Keine Rezepte in dieser Kategorie</Text>
+          <ActivityIndicator size="large" color={theme.text} />
         </View>
+      ) : error ? (
+        <View style={styles.centered}>
+          <Text style={styles.errorText}>{error}</Text>
+        </View>
+      ) : view === 'nutzer' ? (
+        <>
+          {/* Sortier-Toggle für Nutzer-Ranking */}
+          <View style={[styles.sortRow, { borderBottomColor: theme.border }]}>
+            {USER_SORT_OPTIONS.map(o => (
+              <TouchableOpacity
+                key={o.key}
+                style={[styles.sortBtn, userSort === o.key && { borderBottomColor: theme.text, borderBottomWidth: 2 }]}
+                onPress={() => setUserSort(o.key)}
+              >
+                <Text style={[styles.sortText, { color: userSort === o.key ? theme.text : theme.subtext }]}>
+                  {o.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {sortedUsers.length === 0 ? (
+            <View style={styles.centered}>
+              <Text style={[styles.emptyText, { color: theme.subtext }]}>Noch keine Nutzer mit Rezepten</Text>
+            </View>
+          ) : (
+            <FlatList
+              data={sortedUsers}
+              keyExtractor={u => u.user_id}
+              renderItem={renderUserItem}
+              contentContainerStyle={[styles.list, settings.showMyRankingBadge && myUserRank && { paddingBottom: 80 }]}
+              maxToRenderPerBatch={15}
+              windowSize={5}
+              removeClippedSubviews={true}
+              updateCellsBatchingPeriod={50}
+              initialNumToRender={10}
+            />
+          )}
+          {settings.showMyRankingBadge && myUserRank && (
+            <View style={[styles.myBadge, { backgroundColor: theme.card, borderTopColor: theme.border }]}>
+              <View style={[styles.myBadgeRank, { backgroundColor: theme.accent }]}>
+                <Text style={[styles.myBadgeRankText, { color: theme.bg }]}>#{myUserRank.rank}</Text>
+              </View>
+              <View style={styles.myBadgeInfo}>
+                <Text style={[styles.myBadgeName, { color: theme.text }]}>Du</Text>
+                <Text style={[styles.myBadgeSub, { color: theme.subtext }]}>
+                  {userSort === 'total'
+                    ? `${myUserRank.entry.total_score} Pkt gesamt · ⌀ ${myUserRank.entry.avg_score} Pkt`
+                    : userSort === 'avg'
+                    ? `⌀ ${myUserRank.entry.avg_score} Pkt · Gesamt ${myUserRank.entry.total_score} Pkt`
+                    : `Best ${myUserRank.entry.best_score} Pkt · ${myUserRank.entry.best_recipe_title}`}
+                </Text>
+              </View>
+            </View>
+          )}
+        </>
       ) : (
-        <FlatList
-          data={filtered}
-          keyExtractor={item => item.id}
-          renderItem={renderItem}
-          contentContainerStyle={styles.list}
-        />
+        <>
+          {/* Kategorie-Filter für Rezept-Ranking */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterRow}
+          >
+            {CATEGORIES.map(c => (
+              <TouchableOpacity
+                key={c.key}
+                style={[
+                  styles.filterChip,
+                  { backgroundColor: theme.card },
+                  category === c.key && { backgroundColor: theme.text },
+                ]}
+                onPress={() => setCategory(c.key)}
+              >
+                <Text style={[
+                  styles.filterText,
+                  { color: theme.subtext },
+                  category === c.key && { color: theme.bg, fontWeight: '500' },
+                ]}>
+                  {c.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+          {filtered.length === 0 ? (
+            <View style={styles.centered}>
+              <Text style={[styles.emptyText, { color: theme.subtext }]}>Keine Rezepte in dieser Kategorie</Text>
+            </View>
+          ) : (
+            <FlatList
+              data={filtered}
+              keyExtractor={item => item.id}
+              renderItem={renderItem}
+              contentContainerStyle={[styles.list, settings.showMyRankingBadge && myRecipeRank && { paddingBottom: 80 }]}
+              maxToRenderPerBatch={15}
+              windowSize={5}
+              removeClippedSubviews={true}
+              updateCellsBatchingPeriod={50}
+              initialNumToRender={10}
+            />
+          )}
+          {settings.showMyRankingBadge && myRecipeRank && (
+            <View style={[styles.myBadge, { backgroundColor: theme.card, borderTopColor: theme.border }]}>
+              <View style={[styles.myBadgeRank, { backgroundColor: theme.accent }]}>
+                <Text style={[styles.myBadgeRankText, { color: theme.bg }]}>#{myRecipeRank.rank}</Text>
+              </View>
+              <View style={styles.myBadgeInfo}>
+                <Text style={[styles.myBadgeName, { color: theme.text }]} numberOfLines={1}>
+                  {myRecipeRank.entry.title}
+                </Text>
+                <Text style={[styles.myBadgeSub, { color: theme.subtext }]}>
+                  Dein bestes Rezept · {Math.round(myRecipeRank.entry.score * 100)} Pkt
+                </Text>
+              </View>
+            </View>
+          )}
+        </>
       )}
     </View>
   );
@@ -290,5 +454,84 @@ const styles = StyleSheet.create({
   emptyText: {
     fontFamily: fonts.body,
     fontSize: 16,
+  },
+  viewToggle: {
+    flexDirection: 'row',
+    marginHorizontal: 16,
+    marginBottom: 12,
+    borderRadius: 10,
+    padding: 3,
+  },
+  viewToggleBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  viewToggleText: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 14,
+  },
+  sortRow: {
+    flexDirection: 'row',
+    borderBottomWidth: 0.5,
+    marginHorizontal: 16,
+    marginBottom: 12,
+  },
+  sortBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    alignItems: 'center',
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
+  sortText: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 14,
+  },
+  userMeta: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 2,
+  },
+  userScoreRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 2,
+  },
+  myBadge: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderTopWidth: 0.5,
+    gap: 12,
+  },
+  myBadgeRank: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  myBadgeRankText: {
+    fontFamily: fonts.label,
+    fontSize: 15,
+  },
+  myBadgeInfo: {
+    flex: 1,
+  },
+  myBadgeName: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 15,
+  },
+  myBadgeSub: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    marginTop: 1,
   },
 });

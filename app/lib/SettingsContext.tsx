@@ -8,9 +8,10 @@ interface Settings {
   darkMode: boolean;
   pushNotifications: boolean;
   versionDisplay: VersionDisplay;
+  showMyRankingBadge: boolean;
 }
 
-const DEFAULTS: Settings = { darkMode: false, pushNotifications: true, versionDisplay: 'best' };
+const DEFAULTS: Settings = { darkMode: false, pushNotifications: true, versionDisplay: 'best', showMyRankingBadge: true };
 const STORAGE_KEY = '@app_settings';
 
 interface SettingsContextType {

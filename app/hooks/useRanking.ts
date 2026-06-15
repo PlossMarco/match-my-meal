@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { cacheManager } from '../lib/cacheManager';
 import { Recipe } from '../types';
 
 export interface RankedRecipe extends Recipe {
@@ -9,6 +10,8 @@ export interface RankedRecipe extends Recipe {
   score: number;
 }
 
+const CONFIDENCE_THRESHOLD = 10;
+
 export const useRanking = () => {
   const [ranked, setRanked] = useState<RankedRecipe[]>([]);
   const [loading, setLoading] = useState(true);
@@ -17,52 +20,43 @@ export const useRanking = () => {
   useEffect(() => {
     const load = async () => {
       try {
-        const [recipesResult, ratingsResult, swipesResult] = await Promise.all([
-          supabase.from('recipes').select('*'),
-          supabase.from('ratings').select('recipe_id, stars'),
-          supabase.from('swipes').select('recipe_id, direction'),
-        ]);
+        // Query pre-aggregated scores from SQL view
+        const { data, error } = await supabase
+          .from('recipe_scores')
+          .select('*');
 
-        if (recipesResult.error) throw recipesResult.error;
-        const recipes = recipesResult.data ?? [];
+        if (error) throw error;
 
-        // Durchschnitt und Anzahl Bewertungen pro Rezept
-        const ratingMap: Record<string, { sum: number; count: number }> = {};
-        for (const r of ratingsResult.data ?? []) {
-          if (!ratingMap[r.recipe_id]) ratingMap[r.recipe_id] = { sum: 0, count: 0 };
-          ratingMap[r.recipe_id].sum += r.stars;
-          ratingMap[r.recipe_id].count += 1;
-        }
-
-        // Like-Rate pro Rezept (global, alle User)
-        // 'left' = gemocht (wegen Swiper-Bug in DB vertauscht)
-        const swipeMap: Record<string, { likes: number; total: number }> = {};
-        for (const s of swipesResult.data ?? []) {
-          if (!swipeMap[s.recipe_id]) swipeMap[s.recipe_id] = { likes: 0, total: 0 };
-          swipeMap[s.recipe_id].total += 1;
-          if (s.direction === 'left') swipeMap[s.recipe_id].likes += 1;
-        }
-
-        const scored: RankedRecipe[] = recipes.map(recipe => {
-          const r = ratingMap[recipe.id] ?? { sum: 0, count: 0 };
-          const s = swipeMap[recipe.id] ?? { likes: 0, total: 0 };
-
-          const avg_rating = r.count > 0 ? r.sum / r.count : 0;
-          const like_rate = s.total > 0 ? s.likes / s.total : 0;
+        const scored: RankedRecipe[] = (data ?? []).map(row => {
+          const avg_rating = row.rating_count > 0 ? row.avg_rating : 0;
+          const like_rate = row.swipe_total > 0 ? row.like_count / row.swipe_total : 0;
 
           // Konfidenz dämpft Rezepte mit wenigen Interaktionen
-          const total_votes = r.count + s.total;
-          const confidence = Math.min(total_votes, 10) / 10;
+          const total_votes = row.rating_count + row.swipe_total;
+          const confidence = Math.min(total_votes, CONFIDENCE_THRESHOLD) / CONFIDENCE_THRESHOLD;
 
           const raw_score = (avg_rating / 5) * 0.6 + like_rate * 0.4;
           const score = raw_score * confidence;
 
-          return { ...recipe, avg_rating, rating_count: r.count, like_rate, score };
+          return {
+            ...row,
+            avg_rating,
+            like_rate,
+            score,
+          } as RankedRecipe;
         });
 
         setRanked(scored.sort((a, b) => b.score - a.score));
+        await cacheManager.setRanking(scored.sort((a, b) => b.score - a.score));
       } catch (err) {
-        setError('Ranking konnte nicht geladen werden');
+        // Bei Fehler: Cache versuchen zu laden
+        const cached = await cacheManager.getRanking();
+        if (cached && cached.length > 0) {
+          setRanked(cached);
+          setError(null);
+        } else {
+          setError('Ranking konnte nicht geladen werden');
+        }
         console.error(err);
       } finally {
         setLoading(false);

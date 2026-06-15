@@ -56,11 +56,23 @@ export const ProfileScreen = () => {
     </View>
   );
 
-  // Zeile mit Switch
-  const toggleRow = (label: string, value: boolean, onChange: (v: boolean) => void) => (
+  // Zeile mit Switch (optional: Info-Icon)
+  const toggleRow = (label: string, value: boolean, onChange: (v: boolean) => void, info?: string) => (
     <View style={[styles.row, { borderBottomColor: theme.border }]}>
       <Text style={[styles.rowLabel, { color: theme.text }]}>{label}</Text>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: theme.accent }} />
+      <View style={styles.rowRight}>
+        {info && (
+          <TouchableOpacity
+            onPress={() => Alert.alert(label, info)}
+            style={[styles.infoBtn, { borderColor: theme.subtext }]}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            activeOpacity={0.6}
+          >
+            <Text style={[styles.infoBtnText, { color: theme.subtext }]}>i</Text>
+          </TouchableOpacity>
+        )}
+        <Switch value={value} onValueChange={onChange} trackColor={{ true: theme.accent }} />
+      </View>
     </View>
   );
 
@@ -124,13 +136,14 @@ export const ProfileScreen = () => {
       {/* Darstellung */}
       <Text style={[styles.sectionTitle, { color: theme.subtext }]}>Darstellung</Text>
       <View style={[styles.section, { backgroundColor: theme.card }]}>
-        {toggleRow('Dark Mode', settings.darkMode, v => updateSettings({ darkMode: v }))}
+        {toggleRow('Dark Mode', settings.darkMode, v => updateSettings({ darkMode: v }), 'Wechselt die App zwischen hellem und dunklem Farbschema.')}
+        {toggleRow('Mein Platz im Ranking', settings.showMyRankingBadge, v => updateSettings({ showMyRankingBadge: v }), 'Zeigt deine eigene Platzierung als Badge am unteren Rand des Rankings – aktualisiert sich je nach aktivem Sortierkriterium.')}
       </View>
 
       {/* Benachrichtigungen */}
       <Text style={[styles.sectionTitle, { color: theme.subtext }]}>Benachrichtigungen</Text>
       <View style={[styles.section, { backgroundColor: theme.card }]}>
-        {toggleRow('Push-Benachrichtigungen', settings.pushNotifications, v => updateSettings({ pushNotifications: v }))}
+        {toggleRow('Push-Benachrichtigungen', settings.pushNotifications, v => updateSettings({ pushNotifications: v }), 'Sendet dir Benachrichtigungen bei neuen Matches in deinen Gruppen.')}
       </View>
 
       {/* Info */}
@@ -192,6 +205,16 @@ const styles = StyleSheet.create({
   },
   rowLabel: { fontFamily: fonts.body, fontSize: 16 },
   rowValue: { fontFamily: fonts.body, fontSize: 15 },
+  rowRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  infoBtn: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  infoBtnText: { fontFamily: fonts.body, fontSize: 11, lineHeight: 14 },
   chevron: { fontSize: 22, lineHeight: 24 },
   rowSub: { fontFamily: fonts.body, fontSize: 12, marginTop: 2 },
   radioOuter: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
