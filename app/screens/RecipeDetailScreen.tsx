@@ -7,6 +7,7 @@ import { useComments } from '../hooks/useComments';
 import { useTheme } from '../lib/SettingsContext';
 import { fonts } from '../lib/theme';
 import { usePurchases } from '../hooks/usePurchases';
+import { addRecipeIngredientsToList } from '../hooks/useShoppingList';
 
 const formatAmount = (amount: number, scale: number): string => {
   const scaled = Math.round(amount * scale * 100) / 100;
@@ -34,6 +35,7 @@ export const RecipeDetailScreen = ({ route }: any) => {
   const [alternatives, setAlternatives] = useState<Record<string, any[]>>({});
   const [showVeganMode, setShowVeganMode] = useState(false);
   const [imageLoading, setImageLoading] = useState(true);
+  const [addedToList, setAddedToList] = useState(false);
   const { isPro } = usePurchases();
 
   useEffect(() => {
@@ -129,6 +131,29 @@ export const RecipeDetailScreen = ({ route }: any) => {
     };
     loadRecipeDetails();
   }, [recipeId]);
+
+  const addToShoppingList = async () => {
+    const scale = servings / (recipe.servings || 1);
+    const scaledIngredients = ingredients.map((ing: any) => ({
+      name: ing.name,
+      amount: ing.amount != null ? Math.round(ing.amount * scale * 100) / 100 : null,
+      unit: ing.unit ?? null,
+    }));
+    try {
+      const result = await addRecipeIngredientsToList(recipeId, scaledIngredients);
+      setAddedToList(true);
+      setTimeout(() => setAddedToList(false), 2000);
+      if (result.skipped > 0) {
+        Alert.alert(
+          'Zur Einkaufsliste hinzugefügt',
+          `${result.added} Zutat${result.added === 1 ? '' : 'en'} hinzugefügt, ${result.skipped} hattest du schon ausreichend im Lager.`
+        );
+      }
+    } catch (err) {
+      console.error(err);
+      Alert.alert('Fehler', 'Zutaten konnten nicht zur Einkaufsliste hinzugefügt werden.');
+    }
+  };
 
   const saveNote = async () => {
     if (!currentUserId) return;
@@ -268,6 +293,11 @@ export const RecipeDetailScreen = ({ route }: any) => {
                 </Text>
               </View>
             ))}
+            <TouchableOpacity style={styles.shoppingListButton} onPress={addToShoppingList}>
+              <Text style={styles.shoppingListButtonText}>
+                {addedToList ? '✓ Zur Einkaufsliste hinzugefügt' : '🛒 Zutaten zur Einkaufsliste hinzufügen'}
+              </Text>
+            </TouchableOpacity>
           </>
         )}
 
@@ -509,6 +539,11 @@ const styles = StyleSheet.create({
   listItem: { flexDirection: 'row', marginBottom: 8, alignItems: 'flex-start' },
   bullet: { fontSize: 16, marginRight: 8, marginTop: 2 },
   listText: { fontFamily: fonts.body, fontSize: 15, flex: 1 },
+  shoppingListButton: {
+    borderWidth: 1, borderColor: '#c5e1a5', backgroundColor: '#f1f8e9',
+    borderRadius: 10, padding: 12, alignItems: 'center', marginTop: 12,
+  },
+  shoppingListButtonText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: '#4A6B1E' },
   cookButton: { borderRadius: 14, padding: 16, alignItems: 'center', marginTop: 32, marginBottom: 8 },
   cookButtonText: { fontFamily: fonts.label, fontSize: 17 },
   servingsRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },

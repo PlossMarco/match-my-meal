@@ -7,6 +7,8 @@ import { useCallback } from 'react';
 import { useTheme } from '../lib/SettingsContext';
 import { usePreferencesContext } from '../lib/PreferencesContext';
 import { fonts } from '../lib/theme';
+import { useHealthData } from '../hooks/useHealthData';
+import { sortFavoritesByExertion } from '../lib/exertionSuggestions';
 
 export const FavoritesScreen = () => {
   const { favorites, loading, error, removeFavorite, refresh } = useFavorites();
@@ -15,6 +17,10 @@ export const FavoritesScreen = () => {
   const { removeFavoriteRecipeId } = usePreferencesContext();
   const navigation = useNavigation<any>();
   const theme = useTheme();
+  const health = useHealthData();
+
+  const showSuggestions = health.isAvailable && health.hasPermission && health.exertionLevel !== null && favorites.length > 0;
+  const suggestions = showSuggestions ? sortFavoritesByExertion(favorites, health.exertionLevel!).slice(0, 3) : [];
 
   const confirmRemove = (id: string) => {
     Alert.alert(
@@ -66,6 +72,22 @@ export const FavoritesScreen = () => {
       <FlatList
         data={favorites}
         keyExtractor={(item: Recipe) => item.id}
+        ListHeaderComponent={showSuggestions ? (
+          <View style={styles.suggestionsBlock}>
+            <Text style={[styles.suggestionsTitle, { color: theme.subtext }]}>Passend zu deiner heutigen Aktivität</Text>
+            {suggestions.map(item => (
+              <TouchableOpacity
+                key={item.id}
+                style={[styles.suggestionCard, { backgroundColor: theme.card }]}
+                onPress={() => navigation.navigate('RecipeDetail', { recipeId: item.id })}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.suggestionTitle, { color: theme.text }]}>{item.title}</Text>
+                <Text style={[styles.suggestionMeta, { color: theme.subtext }]}>⏱ {item.prep_time} Min</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        ) : null}
         renderItem={({ item }) => (
           <View style={[styles.card, { backgroundColor: theme.card }]}>
             <TouchableOpacity
@@ -144,4 +166,15 @@ const styles = StyleSheet.create({
     borderLeftWidth: 0.5,
   },
   removeBtnText: { fontSize: 18, color: '#e24b4a' },
+  suggestionsBlock: { marginBottom: 20 },
+  suggestionsTitle: {
+    fontFamily: fonts.label, fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.5,
+    paddingHorizontal: 16, marginBottom: 8,
+  },
+  suggestionCard: {
+    borderRadius: 12, marginHorizontal: 16, marginBottom: 8, padding: 14,
+    shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 8, elevation: 2,
+  },
+  suggestionTitle: { fontFamily: fonts.display, fontSize: 16, marginBottom: 4 },
+  suggestionMeta: { fontFamily: fonts.body, fontSize: 12 },
 });

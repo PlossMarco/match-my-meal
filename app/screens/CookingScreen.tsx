@@ -1,9 +1,10 @@
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useEffect, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../lib/SettingsContext';
+import { usePantry } from '../hooks/usePantry';
 import { fonts } from '../lib/theme';
 import { RecipeStep, Ingredient } from '../types';
 
@@ -12,6 +13,7 @@ export const CookingScreen = ({ route }: any) => {
   const { recipeId, recipeTitle } = route.params;
   const navigation = useNavigation();
   const theme = useTheme();
+  const pantry = usePantry();
 
   const [steps, setSteps] = useState<RecipeStep[]>([]);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
@@ -47,6 +49,17 @@ export const CookingScreen = ({ route }: any) => {
   const goNext = () => setCurrentIndex(i => i + 1);
   const goPrev = () => setCurrentIndex(i => i - 1);
 
+  const finishCooking = () => {
+    Alert.alert(
+      'Zutaten aus dem Lager entfernen?',
+      'Möchtest du die verbrauchten Zutaten automatisch aus deinem Lager abziehen?',
+      [
+        { text: 'Nein', style: 'cancel', onPress: () => navigation.goBack() },
+        { text: 'Ja', onPress: async () => { await pantry.deductIngredients(ingredients); navigation.goBack(); } },
+      ]
+    );
+  };
+
   // Abschluss-Screen
   if (isDone) {
     return (
@@ -57,7 +70,7 @@ export const CookingScreen = ({ route }: any) => {
           <Text style={[styles.doneSubtitle, { color: theme.subtext }]}>{recipeTitle} ist fertig.</Text>
           <TouchableOpacity
             style={[styles.doneButton, { backgroundColor: theme.accent }]}
-            onPress={() => navigation.goBack()}
+            onPress={finishCooking}
           >
             <Text style={[styles.doneButtonText, { color: theme.bg }]}>Fertig</Text>
           </TouchableOpacity>

@@ -30,7 +30,15 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-font"
+      "expo-font",
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "Match My Meal liest deine Aktivitätsdaten, um passende Rezepte vorzuschlagen.",
+          "background": false
+        }
+      ],
+      "react-native-health-connect"
     ],
     "extra": {
       "eas": {

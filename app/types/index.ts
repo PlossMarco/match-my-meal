@@ -146,3 +146,25 @@ export interface RecipeVersion {
   score: number;
   created_at: string;
 }
+
+// Lagerbestand des Users aus der pantry_items Tabelle ("was habe ich zuhause")
+export interface PantryItem {
+  id: string;
+  user_id: string;
+  name: string;
+  amount?: number;
+  unit?: string;
+  updated_at: string;
+}
+
+// Eintrag der Einkaufsliste aus der shopping_list_items Tabelle
+export interface ShoppingListItem {
+  id: string;
+  user_id: string;
+  name: string;
+  amount?: number;
+  unit?: string;
+  recipe_id?: string;     // Optional – gesetzt wenn aus einem Rezept übernommen
+  checked: boolean;
+  created_at: string;
+}

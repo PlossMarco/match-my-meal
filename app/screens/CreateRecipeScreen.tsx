@@ -7,6 +7,7 @@ import { useUtensilSuggestions } from '../hooks/useUtensilSuggestions';
 import { useImageUpload } from '../hooks/useImageUpload';
 import { useTheme } from '../lib/SettingsContext';
 import { usePurchases } from '../hooks/usePurchases';
+import { validateRecipeContent } from '../lib/recipeValidation';
 
 const EMPTY_INGREDIENT = {
   name: '', amount: '', unit: '', is_vegan: true,
@@ -166,6 +167,12 @@ export const CreateRecipeScreen = () => {
     }
 
     const validIngredients = ingredients.filter(i => i.name.trim());
+    const validSteps = steps.map(s => s.trim()).filter(Boolean);
+    const contentError = validateRecipeContent({
+      title, description, ingredientCount: validIngredients.length, stepCount: validSteps.length,
+    });
+    if (contentError) { setError(contentError); return; }
+
     const vegan = validIngredients.length > 0 && validIngredients.every(i => i.is_vegan);
     const nonVeganNames = validIngredients.filter(i => !i.is_vegan).map(i => i.name.trim());
     const canBeVegan = vegan || (nonVeganNames.length > 0 && nonVeganNames.every(n => (veganAlternatives[n]?.length ?? 0) > 0));
@@ -240,7 +247,6 @@ export const CreateRecipeScreen = () => {
         );
       }
 
-      const validSteps = steps.map(s => s.trim()).filter(Boolean);
       if (validSteps.length > 0) {
         await supabase.from('recipe_steps').insert(
           validSteps.map((instruction, index) => ({

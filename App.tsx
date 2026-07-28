@@ -36,6 +36,8 @@ import { GroupSwipeScreen } from './app/screens/GroupSwipeScreen';
 import { GroupMatchesScreen } from './app/screens/GroupMatchesScreen';
 import { GroupPreferencesScreen } from './app/screens/GroupPreferencesScreen';
 import { ResetPasswordScreen } from './app/screens/ResetPasswordScreen';
+import { ShoppingListScreen } from './app/screens/ShoppingListScreen';
+import { PantryMatchesScreen } from './app/screens/PantryMatchesScreen';
 import { SettingsProvider, useTheme } from './app/lib/SettingsContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -102,6 +104,7 @@ const TAB_ICONS: Record<string, [IoniconName, IoniconName]> = {
   Favoriten:      ['heart-outline',        'heart'],
   Gruppen:        ['people-outline',       'people'],
   Ranking:        ['trophy-outline',       'trophy'],
+  Einkaufsliste:  ['cart-outline',         'cart'],
   Erstellen:      ['add-circle-outline',   'add-circle'],
   'Meine Rezepte': ['book-outline',        'book'],
   Profil:         ['person-outline',       'person'],
@@ -137,6 +140,7 @@ const TabNavigator = () => {
       <Tab.Screen name="Favoriten" component={FavoritesScreen} />
       <Tab.Screen name="Gruppen" component={GroupsScreen} />
       <Tab.Screen name="Ranking" component={RankingScreen} />
+      <Tab.Screen name="Einkaufsliste" component={ShoppingListScreen} />
       <Tab.Screen name="Erstellen" component={CreateRecipeScreen} />
       <Tab.Screen name="Meine Rezepte" component={MyRecipesScreen} />
       <Tab.Screen name="Profil" component={ProfileScreen} />
@@ -209,6 +213,7 @@ export default function App() {
                   <Stack.Screen name="HiddenRecipes" component={HiddenRecipesScreen} />
                   <Stack.Screen name="Account" component={AccountScreen} />
                   <Stack.Screen name="Cooking" component={CookingScreen} />
+                  <Stack.Screen name="PantryMatches" component={PantryMatchesScreen} />
                   <Stack.Screen name="GroupDetail" component={GroupDetailScreen} />
                   <Stack.Screen name="GroupSwipe" component={GroupSwipeScreen} />
                   <Stack.Screen name="GroupMatches" component={GroupMatchesScreen} />

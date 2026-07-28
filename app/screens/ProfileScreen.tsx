@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { useSettings, useTheme, VersionDisplay } from '../lib/SettingsContext';
 import { fonts } from '../lib/theme';
 import { useProfile } from '../hooks/useProfile';
+import { useHealthData } from '../hooks/useHealthData';
 
 const APP_VERSION = '1.0.0';
 const FEEDBACK_EMAIL = 'support@matchmymeal.app';
@@ -15,6 +16,8 @@ export const ProfileScreen = () => {
   const theme = useTheme();
   const [email, setEmail] = useState('');
   const { profile } = useProfile();
+  const health = useHealthData();
+  const exertionLabels: Record<string, string> = { hoch: 'Hoch', mittel: 'Mittel', niedrig: 'Niedrig' };
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
@@ -95,6 +98,23 @@ export const ProfileScreen = () => {
         {navRow('Ernährungseinstellungen', () => navigation.navigate('DietPreferences'))}
         {navRow('Ausgeblendete Rezepte', () => navigation.navigate('HiddenRecipes'))}
         {navRow('Account verwalten', () => navigation.navigate('Account'))}
+      </View>
+
+      {/* Gesundheitsdaten */}
+      <Text style={[styles.sectionTitle, { color: theme.subtext }]}>Gesundheitsdaten</Text>
+      <View style={[styles.section, { backgroundColor: theme.card }]}>
+        {toggleRow(
+          'Health-Daten verbinden',
+          health.hasPermission,
+          v => { if (v) health.requestPermission(); else health.disconnect(); },
+          'Liest deine heutigen Aktivitätsdaten (verbrannte Kalorien / Schritte) aus Apple Health bzw. Google Health Connect, um passende Rezepte aus deinen Favoriten vorzuschlagen.'
+        )}
+        {health.hasPermission && (
+          <>
+            {valueRow('Heute verbrannt', health.todayActiveCalories != null ? `${Math.round(health.todayActiveCalories)} kcal` : '–')}
+            {valueRow('Anstrengung', health.exertionLevel ? exertionLabels[health.exertionLevel] : '–')}
+          </>
+        )}
       </View>
 
       {/* Rezept-Versionen */}
