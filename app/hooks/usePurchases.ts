@@ -3,17 +3,25 @@ import Purchases, { CustomerInfo, PurchasesOffering } from 'react-native-purchas
 
 const API_KEY = process.env.EXPO_PUBLIC_REVENUECAT_API_KEY ?? '';
 
+// Nur in Testbuilds gesetzt (EAS-Environment "preview"). In "production"
+// existiert die Variable nicht, dort greifen die Free-Limits wie gewohnt.
+// Sideloaded APKs haben kein Play Billing – ohne das koennten Tester die
+// Paywall nicht einmal freiwillig freikaufen.
+const TEST_MODE = process.env.EXPO_PUBLIC_TEST_MODE === 'true';
+
 export function initializePurchases() {
   if (!API_KEY || API_KEY === 'HIER_DEINEN_KEY_EINTRAGEN') return;
   Purchases.configure({ apiKey: API_KEY });
 }
 
 export function usePurchases() {
-  const [isPro, setIsPro] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isPro, setIsPro] = useState(TEST_MODE);
+  const [isLoading, setIsLoading] = useState(!TEST_MODE);
   const [offering, setOffering] = useState<PurchasesOffering | null>(null);
 
   useEffect(() => {
+    if (TEST_MODE) return;
+
     const load = async () => {
       try {
         const [customerInfo, offerings] = await Promise.all([
@@ -37,6 +45,7 @@ export function usePurchases() {
   }, []);
 
   const purchasePackage = async (type: 'monthly' | 'yearly'): Promise<boolean> => {
+    if (TEST_MODE) return true;
     if (!offering) return false;
     const pkg = type === 'monthly' ? offering.monthly : offering.annual;
     if (!pkg) return false;
@@ -52,6 +61,7 @@ export function usePurchases() {
   };
 
   const restorePurchases = async (): Promise<boolean> => {
+    if (TEST_MODE) return true;
     const customerInfo = await Purchases.restorePurchases();
     const pro = !!customerInfo.entitlements.active['pro'];
     setIsPro(pro);

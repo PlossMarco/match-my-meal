@@ -19,7 +19,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/match-my-meal-symbol-reverse-3x.png",
+        "foregroundImage": "./assets/match-my-meal-icon-android-3x.png",
         "backgroundColor": "#1a1a1a"
       },
       "edgeToEdgeEnabled": true,
