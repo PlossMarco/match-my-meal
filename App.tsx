@@ -28,6 +28,7 @@ import { EditRecipeScreen } from './app/screens/EditRecipeScreen';
 import { RankingScreen } from './app/screens/RankingScreen';
 import { DietPreferencesScreen } from './app/screens/DietPreferencesScreen';
 import { HiddenRecipesScreen } from './app/screens/HiddenRecipesScreen';
+import { LegalScreen } from './app/screens/LegalScreen';
 import { AccountScreen } from './app/screens/AccountScreen';
 import { CookingScreen } from './app/screens/CookingScreen';
 import { GroupsScreen } from './app/screens/GroupsScreen';
@@ -212,6 +213,7 @@ export default function App() {
                   <Stack.Screen name="DietPreferences" component={DietPreferencesScreen} />
                   <Stack.Screen name="HiddenRecipes" component={HiddenRecipesScreen} />
                   <Stack.Screen name="Account" component={AccountScreen} />
+                  <Stack.Screen name="Legal" component={LegalScreen} />
                   <Stack.Screen name="Cooking" component={CookingScreen} />
                   <Stack.Screen name="PantryMatches" component={PantryMatchesScreen} />
                   <Stack.Screen name="GroupDetail" component={GroupDetailScreen} />

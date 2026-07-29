@@ -36,7 +36,7 @@ export const ProfileScreen = () => {
   };
 
   const showLegal = () => {
-    Alert.alert('Datenschutz & Impressum', 'Inhalt folgt demnächst.');
+    navigation.navigate('Legal');
   };
 
   // Wiederverwendbare Zeile mit Pfeil (Navigation)

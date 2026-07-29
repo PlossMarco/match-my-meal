@@ -33,20 +33,48 @@ eas env:list production      # EXPO_PUBLIC_TEST_MODE darf hier NICHT auftauchen
 Wenn die Testphase vorbei ist, am saubersten ganz entfernen:
 `eas env:delete --name EXPO_PUBLIC_TEST_MODE --environment preview`
 
-### 3. Datenschutzerklärung ist im UI eine Attrappe
-[ProfileScreen.tsx:39](app/screens/ProfileScreen.tsx#L39) zeigt
-`Alert.alert('Datenschutz & Impressum', 'Inhalt folgt demnächst.')`.
-Der Text liegt aber schon als [PRIVACY_POLICY.md](PRIVACY_POLICY.md) vor –
-er ist nur nirgends angebunden.
+### 3. Datenschutz & Impressum – teilweise erledigt
 
-Das ist kein Schönheitsfehler:
-- Google Play verlangt eine **öffentlich erreichbare URL** zur
-  Datenschutzerklärung im Store-Listing.
-- **Health Connect verschärft das**: Apps, die Gesundheitsdaten lesen, werden
-  ohne verlinkte Policy im Review abgelehnt.
+**Erledigt:** Der Platzhalter-Alert im ProfileScreen ist raus. Es gibt jetzt
+einen echten [LegalScreen](app/screens/LegalScreen.tsx) mit Tabs für
+Datenschutz und Impressum. Inhalt liegt als typisiertes Modul in
+[legalContent.ts](app/lib/legalContent.ts) – bewusst kein Markdown-Renderer,
+um keine neue Dependency zu ziehen.
 
-To-do: Policy irgendwo hosten (GitHub Pages o.ä.), URL im Play-Console-Listing
-eintragen und im ProfileScreen verlinken statt des Platzhalters.
+**Erledigt:** Die Policy deckte **Gesundheitsdaten überhaupt nicht ab**,
+obwohl die App Schritte und Aktivkalorien liest. Das wäre im Play-Review ein
+sicherer Ablehnungsgrund gewesen. Neuer Abschnitt 4 in
+[PRIVACY_POLICY.md](PRIVACY_POLICY.md) benennt jetzt Datenarten, Zweck,
+Rechtsgrundlage (Art. 9 Abs. 2 lit. a DSGVO – Gesundheitsdaten brauchen
+ausdrückliche Einwilligung, nicht nur Art. 6) und Widerrufsweg.
+
+Inhaltlich verifiziert, nicht behauptet: Die Hooks lesen ausschließlich
+`Steps` und `ActiveCaloriesBurned`, rein lesend, und enthalten **keinen
+Server-Upload**. Die Zusage „verlässt dein Gerät nicht" stimmt also.
+
+#### Offen – zwei Punkte
+
+**a) Zwei Fassungen müssen synchron bleiben.**
+[PRIVACY_POLICY.md](PRIVACY_POLICY.md) ist die Fassung zum Hosten,
+[legalContent.ts](app/lib/legalContent.ts) die für die App. Bei Änderungen
+immer beide anfassen – sonst driften sie auseinander.
+
+**b) Das Impressum ist unvollständig, und das lässt sich nicht raten.**
+§ 5 TMG verlangt eine **ladungsfähige Anschrift** (Straße, Hausnummer, PLZ,
+Ort). Hinterlegt ist bisher nur „Marco Ploss, Deutschland“. Eine Adresse habe
+ich bewusst **nicht erfunden** – die musst du selbst in
+[legalContent.ts](app/lib/legalContent.ts) (`imprint`) und
+[PRIVACY_POLICY.md](PRIVACY_POLICY.md) eintragen.
+
+Bei einer App mit Abo-Modell ist das kein Formalismus: Ein fehlendes
+Impressum ist in Deutschland abmahnfähig. Wenn du deine Privatanschrift nicht
+öffentlich machen willst, ist eine ladungsfähige Geschäftsadresse
+(Impressumsservice) der übliche Weg.
+
+**c) Für das Play-Store-Listing fehlt weiterhin eine öffentliche URL.**
+Der In-App-Screen genügt Google nicht – die Play Console verlangt einen
+erreichbaren Link. Policy z. B. über GitHub Pages hosten und die URL im
+Listing eintragen.
 
 ---
 
