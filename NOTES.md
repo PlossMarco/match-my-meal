@@ -240,6 +240,76 @@ braucht zusätzlich einen Job, der markierte Accounts nach spätestens 30 Tagen
 endgültig purged. Sonst steht in der Policy eine Zusage, die technisch nie
 eintritt.
 
+#### Fertiges SQL (geprüft gegen die tatsächlich existierenden Tabellen)
+
+```sql
+alter table profiles add column if not exists archived_at timestamptz;
+
+create or replace function public.delete_own_account()
+returns void language plpgsql security definer
+set search_path = public
+as $$
+declare _uid uuid;
+begin
+  _uid := auth.uid();
+  if _uid is null then raise exception 'Not authenticated'; end if;
+
+  update profiles
+     set archived_at = now(),
+         username    = 'geloescht_' || left(_uid::text, 8)
+   where id = _uid;
+
+  update auth.users set banned_until = 'infinity' where id = _uid;
+end;
+$$;
+
+-- Ohne diesen Job ist die 30-Tage-Zusage aus Abschnitt 5 der Policy nicht erfuellt
+create or replace function public.purge_archived_accounts()
+returns integer language plpgsql security definer
+set search_path = public as $$
+declare _uid uuid; _n integer := 0;
+begin
+  for _uid in
+    select id from profiles
+    where archived_at is not null and archived_at < now() - interval '30 days'
+  loop
+    delete from recipe_comments          where user_id    = _uid;
+    delete from ratings                  where user_id    = _uid;
+    delete from swipes                   where user_id    = _uid;
+    delete from user_recipe_preferences  where user_id    = _uid;
+    delete from user_preferences         where user_id    = _uid;
+    delete from pantry_items             where user_id    = _uid;
+    delete from shopping_list_items      where user_id    = _uid;
+    delete from comment_reports          where user_id    = _uid;
+    delete from group_swipes             where user_id    = _uid;
+    delete from group_members            where user_id    = _uid;
+    delete from group_preferences        where user_id    = _uid;
+    delete from recipes                  where created_by = _uid;
+    delete from profiles                 where id         = _uid;
+    delete from auth.users               where id         = _uid;
+    _n := _n + 1;
+  end loop;
+  return _n;
+end; $$;
+```
+
+Per Cron laufen lassen (Database → Cron bzw. `pg_cron`). **Vorher prüfen**, ob
+`recipe_scores` und `user_preferences` wirklich eine `user_id`-Spalte haben –
+das war von außen nicht einsehbar.
+
+**App-Folgearbeit:** Archivierte Profile überall mit `.is('archived_at', null)`
+filtern, analog zu [useGroups.ts:32](app/hooks/useGroups.ts#L32).
+
+#### Nebenbefund: fehlende Tabellen brechen still
+
+`recipe_versions` und `recipe_alternative_exclusions` existieren **nicht** in
+der Datenbank, werden aber beschrieben – u. a. in
+[CreateRecipeScreen.tsx:215](app/screens/CreateRecipeScreen.tsx#L215) und
+[:268](app/screens/CreateRecipeScreen.tsx#L268). Beide Inserts prüfen ihren
+Fehler nicht, scheitern also lautlos: Rezepte werden korrekt gespeichert,
+Versionshistorie und Vegan-Ausschlüsse tun nichts. Entweder Tabellen anlegen
+oder den toten Code entfernen – der jetzige Zustand täuscht Funktionalität vor.
+
 #### Nebenbefund: toter Hard-Delete-Pfad
 `deleteGroup` in [useGroups.ts:117-122](app/hooks/useGroups.ts#L117-L122)
 löscht `group_swipes`, `group_preferences`, `group_members` und `groups`
