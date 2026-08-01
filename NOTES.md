@@ -78,6 +78,87 @@ Listing eintragen.
 
 ---
 
+## 🔴 Serverseitige Blocker (Supabase) – vor dem Verteilen klären
+
+Diese drei hängen **nicht** am Build. Ein neuer APK ändert daran nichts, sie
+müssen im Supabase-Dashboard behoben werden.
+
+### A. RLS-Endlosrekursion bricht das komplette Gruppen-Feature
+
+Jede Abfrage auf `groups` liefert HTTP 500:
+
+```
+42P17: infinite recursion detected in policy for relation "group_members"
+```
+
+Die Policy auf `group_members` referenziert beim Prüfen wieder `group_members`.
+Nachweis (Anon-Key genügt):
+
+```
+curl "$SUPABASE_URL/rest/v1/groups?select=id" -H "apikey: $ANON_KEY"
+```
+
+**Fix:** Mitgliedsprüfung in eine `SECURITY DEFINER`-Funktion auslagern, die
+RLS beim Nachschlagen umgeht und damit die Schleife bricht:
+
+```sql
+create or replace function public.is_group_member(gid uuid)
+returns boolean language sql security definer stable
+set search_path = public as $$
+  select exists (
+    select 1 from group_members
+    where group_id = gid and user_id = auth.uid()
+  );
+$$;
+```
+
+Die rekursive Policy dann auf `using (public.is_group_member(group_id))`
+umstellen. `set search_path = public` ist Pflicht – ohne das lässt sich eine
+`SECURITY DEFINER`-Funktion über einen manipulierten Suchpfad aushebeln.
+
+Vorhandene Policies zuerst ansehen:
+```sql
+select tablename, policyname, cmd, qual, with_check
+from pg_policies
+where schemaname='public' and tablename in ('groups','group_members');
+```
+
+**Schema-Notiz:** `group_members` hat **keine** `id`-Spalte – die Spalten sind
+`group_id, user_id, joined_at, suspended_at`.
+
+**Folgearbeit:** Ist RLS sauber, kann der Workaround in
+[useGroups.ts:68](app/hooks/useGroups.ts#L68) weg (das `insert` verzichtet dort
+bewusst auf `.select()`, weil die SELECT-Policy danach fehlschlug).
+
+### B. Registrierung scheitert an aktiver E-Mail-Bestätigung
+
+`GET /auth/v1/settings` liefert `mailer_autoconfirm: false`. Damit gibt
+`signUp` **keine Session** zurück – [LoginScreen.tsx:48-57](app/screens/LoginScreen.tsx#L48-L57)
+schreibt aber unmittelbar danach in `profiles`. Ohne Auth-Kontext greift
+`auth.uid() = null`, RLS blockt, der Code zeigt einen Fehler und ruft
+`signOut()`.
+
+Mechanismus verifiziert, konkreter Fehlschlag **nicht** – dafür wäre ein
+echter Testaccount nötig gewesen. Ein Registrierungsversuch klärt es.
+
+- **Für die Testrunde:** Authentication → Providers → Email → „Confirm email"
+  aus.
+- **Für Produktion:** wieder einschalten und das Profil per Trigger auf
+  `auth.users` anlegen, statt im Client. Dann hängt die Registrierung nicht
+  mehr an einer Client-Session.
+
+Unabhängig davon: Supabase' eingebauter Mailversand ist im Free-Tier auf
+wenige Mails pro Stunde gedrosselt und landet häufig im Spam. Mehrere
+gleichzeitige Registrierungen laufen da ohnehin dagegen.
+
+### C. Nur 3 Rezepte in der Datenbank
+
+Gezählt mit Anon-Key (`Prefer: count=exact`) – für eingeloggte Nutzer kann die
+Zahl höher liegen, falls RLS mehr freigibt. Falls es wirklich 3 sind, ist die
+App nach zwei Minuten Swipen leer.
+
+---
+
 ## 🟡 Testverteilung – was die Tester erwartet
 
 ### 4. Sideloaded APKs haben kein Play Billing
@@ -104,6 +185,18 @@ Wichtig: Das Gruppenlimit betrifft nur das **Erstellen**. Das **Beitreten per
 Code** ([GroupsScreen.tsx:47](app/screens/GroupsScreen.tsx#L47)) ist gar nicht
 limitiert. Eine gemeinsame Gruppe funktioniert also auch im Free-Tier – einer
 legt an, alle anderen treten mit dem Code bei.
+
+### 5a. Installation der Test-APK
+Sideloading muss man den Testern ansagen, sonst halten sie die App für kaputt:
+
+1. Link im Browser öffnen, APK herunterladen
+2. Android fragt nach **„Installation aus unbekannten Quellen"** – muss für den
+   jeweiligen Browser erlaubt werden
+3. Play Protect meldet beim Öffnen **„Unsichere App blockiert"** → über
+   *Weitere Details* → *Trotzdem installieren*
+
+Der EAS-Downloadlink **läuft am 15.08.2026 ab** (30 Tage ab Build). Danach ist
+ein neuer Build nötig.
 
 ### 6. Health Connect im Testbuild ungeprüft
 [useHealthData.android.ts](app/hooks/useHealthData.android.ts) fordert
