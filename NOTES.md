@@ -130,32 +130,96 @@ where schemaname='public' and tablename in ('groups','group_members');
 [useGroups.ts:68](app/hooks/useGroups.ts#L68) weg (das `insert` verzichtet dort
 bewusst auf `.select()`, weil die SELECT-Policy danach fehlschlug).
 
-### B. Registrierung scheitert an aktiver E-Mail-Bestätigung
+### B. ~~Registrierung scheitert~~ – funktioniert, war ein Fehlalarm
 
-`GET /auth/v1/settings` liefert `mailer_autoconfirm: false`. Damit gibt
-`signUp` **keine Session** zurück – [LoginScreen.tsx:48-57](app/screens/LoginScreen.tsx#L48-L57)
-schreibt aber unmittelbar danach in `profiles`. Ohne Auth-Kontext greift
-`auth.uid() = null`, RLS blockt, der Code zeigt einen Fehler und ruft
-`signOut()`.
+**Ende geprüft und in Ordnung.** Ein echter Registrierungsdurchlauf gegen die
+Produktivdatenbank ergab: `signUp` → HTTP 200 **mit Session**, der
+`profiles`-Insert danach → HTTP 201. Kein Blocker.
 
-Mechanismus verifiziert, konkreter Fehlschlag **nicht** – dafür wäre ein
-echter Testaccount nötig gewesen. Ein Registrierungsversuch klärt es.
+Der Fehlalarm entstand, weil ich `mailer_autoconfirm` aus
+`GET /auth/v1/settings` als Beleg genommen habe. Das Feld stand auf `false`,
+obwohl die Bestätigung im Dashboard bereits abgeschaltet war – **es bildet die
+Einstellung nicht zuverlässig ab.**
 
-- **Für die Testrunde:** Authentication → Providers → Email → „Confirm email"
-  aus.
-- **Für Produktion:** wieder einschalten und das Profil per Trigger auf
-  `auth.users` anlegen, statt im Client. Dann hängt die Registrierung nicht
-  mehr an einer Client-Session.
+**Lehre:** Verhalten testen, nicht Indikatoren interpretieren. Der
+aussagekräftige Test ist ein echter `signUp`-Aufruf und die Frage, ob ein
+`access_token` zurückkommt.
 
-Unabhängig davon: Supabase' eingebauter Mailversand ist im Free-Tier auf
-wenige Mails pro Stunde gedrosselt und landet häufig im Spam. Mehrere
-gleichzeitige Registrierungen laufen da ohnehin dagegen.
+### C. `delete_own_account` ist kaputt – Account-Löschung funktioniert nicht
 
-### C. Nur 3 Rezepte in der Datenbank
+```
+POST /rest/v1/rpc/delete_own_account
+-> 42P01: relation "recipe_ratings" does not exist
+```
 
-Gezählt mit Anon-Key (`Prefer: count=exact`) – für eingeloggte Nutzer kann die
-Zahl höher liegen, falls RLS mehr freigibt. Falls es wirklich 3 sind, ist die
-App nach zwei Minuten Swipen leer.
+Die Funktion referenziert `recipe_ratings`. Diese Tabelle existiert nicht –
+die App benutzt durchgängig **`ratings`** (siehe
+[useRating.ts:17](app/hooks/useRating.ts#L17)). Vermutlich wurde die Tabelle
+irgendwann umbenannt und die Funktion nie nachgezogen.
+
+**Warum das mehr ist als ein Bug:** Der Button „Account dauerhaft löschen“
+([AccountScreen.tsx:93](app/screens/AccountScreen.tsx#L93)) läuft ins Leere,
+und die Datenschutzerklärung sagt in Abschnitt 7 ausdrücklich zu, dass
+Nutzer ihren Account jederzeit in der App löschen können. Solange die Funktion
+defekt ist, ist diese Zusage nicht eingelöst – ein echtes DSGVO-Problem, kein
+Schönheitsfehler.
+
+**Fix – Quelltext zuerst ansehen:**
+```sql
+select prosrc from pg_proc where proname = 'delete_own_account';
+```
+
+Dabei zwei Dinge gleichzeitig prüfen:
+
+1. `recipe_ratings` → **`ratings`** korrigieren, und schauen, ob weitere
+   Tabellennamen darin veraltet sind.
+2. **Die Funktion muss soft-deleten, nicht hart löschen.** Das Projekt nutzt
+   Soft Delete (bei Gruppen über `archived_at`, siehe
+   [GroupDetailScreen.tsx:242](app/screens/GroupDetailScreen.tsx#L242) und den
+   Filter in [useGroups.ts:32](app/hooks/useGroups.ts#L32)). Ein Account sollte
+   demselben Muster folgen – markieren statt zerstören.
+
+**Wichtig für die DSGVO-Zusage:** Abschnitt 5 der Datenschutzerklärung sagt,
+dass nach der Löschung *innerhalb von 30 Tagen* alle personenbezogenen Daten
+dauerhaft entfernt werden. Soft Delete allein erfüllt das **nicht** – es
+braucht zusätzlich einen Job, der markierte Accounts nach spätestens 30 Tagen
+endgültig purged. Sonst steht in der Policy eine Zusage, die technisch nie
+eintritt.
+
+#### Nebenbefund: toter Hard-Delete-Pfad
+`deleteGroup` in [useGroups.ts:117-122](app/hooks/useGroups.ts#L117-L122)
+löscht `group_swipes`, `group_preferences`, `group_members` und `groups`
+unwiderruflich – im Widerspruch zum Soft-Delete-Konzept. Die Funktion wird
+aktuell **nirgends aufgerufen**, ist also ungefährlich, aber eine Landmine für
+den Nächsten, der sie verkabelt. Entweder entfernen oder auf `archived_at`
+umstellen.
+
+### D. Nur 3 Rezepte, und die sind leer
+
+Gegengeprüft **mit eingeloggtem Nutzer**, nicht nur anonym – RLS verbirgt also
+nichts:
+
+| Tabelle | Zeilen |
+|---|---|
+| `recipes` | 3 |
+| `ingredients` | 0 |
+| `recipe_steps` | 0 |
+
+Die drei Rezepte haben weder Zutaten noch Zubereitungsschritte. Vor dem Test
+Inhalte einspielen – am besten über die App, nicht von Hand (siehe Punkt 4
+weiter unten zu den berechneten Nährwert-Flags).
+
+### E. Aufzuräumen: Testaccount vom 01.08.2026
+
+Beim Verifizieren angelegt und **nicht entfernt** – `delete_own_account` ist ja
+defekt, und der Anon-Key darf `profiles` nicht direkt löschen.
+
+- E-Mail: `claude-test-1785576458408@matchmymeal.app`
+- User-ID: `363b3564-825e-4326-8086-91183b18737f`
+- Username: `claudetest59160`
+
+Löschen über Authentication → Users im Dashboard (entfernt bei gesetztem
+`on delete cascade` auch die `profiles`-Zeile).
 
 ---
 
