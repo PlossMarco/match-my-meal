@@ -83,7 +83,58 @@ Listing eintragen.
 Diese drei hängen **nicht** am Build. Ein neuer APK ändert daran nichts, sie
 müssen im Supabase-Dashboard behoben werden.
 
-### A. RLS-Endlosrekursion bricht das komplette Gruppen-Feature
+### A. ~~RLS-Endlosrekursion~~ – behoben am 01.08.2026 ✅
+
+**Verifiziert:** `groups` → HTTP 206, `group_members` → HTTP 200, beides mit
+echtem eingeloggtem Nutzer. Der Lookup per `invite_code` funktioniert, der
+Ablauf „einer legt die Gruppe an, alle anderen treten per Code bei" ist
+einsatzbereit.
+
+Ursache war `group_members_select`: eine SELECT-Policy **auf** `group_members`,
+die `group_members` abfragte. Ersetzt durch die bereits vorhandene
+`SECURITY DEFINER`-Funktion `get_my_group_ids()`, die RLS beim Nachschlagen
+umgeht. Dasselbe Muster steckte in `groups_select`.
+
+Hintergrund: Es existierten **zwei konkurrierende Policy-Sätze** – deutsch
+benannte (korrekt, funktionsbasiert) und englisch benannte (rekursiv).
+Postgres wertet alle permissiven Policies aus, der eine kaputte reichte.
+
+#### ⚠️ Bewusst offen gelassen: `groups_select` ist zu weit
+
+Die Policy enthält weiterhin `or archived_at is null`. Damit kann **jeder
+eingeloggte Nutzer alle nicht archivierten Gruppen lesen – inklusive
+`invite_code`** und sich so in fremde Gruppen einladen. Nachgewiesen: Ein
+Account ohne jede Mitgliedschaft sah beide bestehenden Gruppen mit Codes.
+
+Die Klausel ist **tragend**: [useGroups.ts:92-96](app/hooks/useGroups.ts#L92-L96)
+sucht die Gruppe per `invite_code`, bevor man Mitglied ist. Ohne sie
+funktioniert das Beitreten nicht mehr.
+
+**Vor dem Store-Release ersetzen** durch eine `SECURITY DEFINER`-RPC, die
+Lookup und Insert serverseitig erledigt – dann kann `groups_select` auf
+Mitglieder und Ersteller eingeengt werden:
+
+```sql
+create or replace function public.join_group_by_code(code text)
+returns uuid language plpgsql security definer
+set search_path = public as $$
+declare _gid uuid;
+begin
+  select id into _gid from groups
+   where invite_code = upper(trim(code)) and archived_at is null;
+  if _gid is null then return null; end if;
+  insert into group_members (group_id, user_id)
+  values (_gid, auth.uid()) on conflict do nothing;
+  return _gid;
+end; $$;
+```
+
+Braucht eine App-Änderung in `joinByCode` und damit einen neuen Build.
+
+<details>
+<summary>Ursprüngliche Fehlerbeschreibung (historisch)</summary>
+
+### A-alt. RLS-Endlosrekursion bricht das komplette Gruppen-Feature
 
 Jede Abfrage auf `groups` liefert HTTP 500:
 
@@ -126,9 +177,12 @@ where schemaname='public' and tablename in ('groups','group_members');
 **Schema-Notiz:** `group_members` hat **keine** `id`-Spalte – die Spalten sind
 `group_id, user_id, joined_at, suspended_at`.
 
-**Folgearbeit:** Ist RLS sauber, kann der Workaround in
-[useGroups.ts:68](app/hooks/useGroups.ts#L68) weg (das `insert` verzichtet dort
-bewusst auf `.select()`, weil die SELECT-Policy danach fehlschlug).
+</details>
+
+**Folgearbeit:** Jetzt, wo RLS sauber ist, kann der Workaround in
+[useGroups.ts:68](app/hooks/useGroups.ts#L68) vermutlich weg (das `insert`
+verzichtet dort bewusst auf `.select()`, weil die SELECT-Policy danach
+fehlschlug). Vor dem Entfernen einmal testen.
 
 ### B. ~~Registrierung scheitert~~ – funktioniert, war ein Fehlalarm
 
