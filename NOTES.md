@@ -116,18 +116,56 @@ die Aktivitätsvorschläge bleiben dann leer. Nicht als Bug melden lassen.
 
 ## 🟢 Erledigt / Hintergrundwissen
 
-### 7. Erster Build scheiterte an `react-native-view-overflow`
-Build `6b5f3b2e` lief nach ~2 h Wartezeit in einen Gradle-Fehler. Ursache war
-`react-native-view-overflow@0.0.5` (letzte Veröffentlichung 2018):
+### 7. Android-Build scheiterte an `minSdkVersion` (Health Connect)
+Die Builds `6b5f3b2e` und `686bfde4` scheiterten **beide** an derselben Zeile:
 
-- `jcenter()` – Repository wurde 2021 abgeschaltet, löst nicht mehr auf
-- `implementation 'com.facebook.react:react-native:+'` – dieses Maven-Artefakt
-  heißt seit RN 0.71 `react-android`; das `+` greift ins Leere
-- Android Gradle Plugin 3.1.0, `minSdkVersion 16`, kein `namespace`
-  (seit AGP 8 Pflicht)
+```
+Execution failed for task ':app:processReleaseMainManifest'.
+> Manifest merger failed : uses-sdk:minSdkVersion 24 cannot be smaller than
+  version 26 declared in library [androidx.health.connect:connect-client]
+```
 
-Das Paket wurde **nirgends im Code verwendet** und ist entfernt. Lehre: alte,
-unmaintainte RN-Module kippen den Build lange bevor sie zur Laufzeit stören.
+`androidx.health.connect:connect-client` verlangt **API 26**, Expo SDK 54 setzt
+standardmäßig **24**. Gelöst über `expo-build-properties` in
+[app.json](app.json):
+
+```json
+["expo-build-properties", { "android": { "minSdkVersion": 26 } }]
+```
+
+Das ist der einzige saubere Weg – `android/` wird bei jedem Prebuild neu
+erzeugt, Handbearbeitung dort ist zwecklos.
+
+**Folge:** Die App läuft nicht mehr auf Android 7.x (API 24–25), sondern erst
+ab Android 8.0. Praktisch irrelevant (Android 8+ deckt weit über 99 % der
+aktiven Geräte ab) – aber es ist eine bewusste Entscheidung, keine Nebenwirkung.
+
+#### Lehre für die nächste Fehlersuche
+Meine erste Vermutung war `react-native-view-overflow@0.0.5` – abgeleitet aus
+dessen Gradle-Datei (`jcenter()` abgeschaltet, AGP 3.1.0,
+`com.facebook.react:react-native:+` existiert seit RN 0.71 nicht mehr). Das
+war **falsch**: Build 1 scheiterte nachweislich schon am Manifest-Merger, das
+Paket hat nie eine Rolle gespielt.
+
+Statisch aus `node_modules` zu schließen kostete einen kompletten Build-Zyklus.
+**Immer zuerst die echten Logs holen:**
+
+```
+eas build:view <id> --json | node -e "…logFiles[0]…"   # signierte URL
+curl -s --compressed "<url>" -o log.txt                # Brotli! ohne --compressed nur Binaermuell
+# Datei ist JSON-Lines, relevant ist das Feld .msg
+```
+
+Noch schneller geht die Gegenprobe lokal – braucht JDK 17, nicht das Java 8
+aus dem PATH:
+
+```
+JAVA_HOME="/c/Program Files/Eclipse Adoptium/jdk-17.0.17.10-hotspot" \
+  ./gradlew :app:processReleaseMainManifest --console=plain
+```
+
+`react-native-view-overflow` ist trotzdem draußen – es war ungenutzt und
+tatsächlich veraltet. Nur eben nicht die Ursache.
 
 ### 8. `react-native-purchases` hat ebenfalls keinen `namespace`
 Es deklariert noch das alte `package=`-Attribut im AndroidManifest. Aktuell
