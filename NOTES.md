@@ -318,10 +318,11 @@ aktuell **nirgends aufgerufen**, ist also ungefährlich, aber eine Landmine für
 den Nächsten, der sie verkabelt. Entweder entfernen oder auf `archived_at`
 umstellen.
 
-### D. Nur 3 Rezepte, und die sind leer
+### D. ~~Nur 3 Rezepte, und die sind leer~~ – importiert am 02.08.2026 ✅
 
-Gegengeprüft **mit eingeloggtem Nutzer**, nicht nur anonym – RLS verbirgt also
-nichts:
+Die 42 Obsidian-Rezepte sind drin: **45 Rezepte** (42 neue + 3 alte Testzeilen),
+**395 Zutaten**, **154 Schritte**. Ausgeführt wurden alle drei Blöcke inklusive
+Bœuf Bourguignon. Details zum Ablauf unten, der ursprüngliche Befund war:
 
 | Tabelle | Zeilen |
 |---|---|
@@ -332,6 +333,150 @@ nichts:
 Die drei Rezepte haben weder Zutaten noch Zubereitungsschritte. Vor dem Test
 Inhalte einspielen – am besten über die App, nicht von Hand (siehe Punkt 4
 weiter unten zu den berechneten Nährwert-Flags).
+
+#### Fertiges Import-SQL für die 42 Obsidian-Rezepte
+
+[db/import_rezepte_2026-08-01.sql](db/import_rezepte_2026-08-01.sql) – erzeugt aus
+`D:\Rezepte_Export\rezepte_export.json` mit
+[db/gen_import_sql.py](db/gen_import_sql.py), im SQL-Editor auszuführen (der
+Anon-Key darf keine öffentlichen Rezepte anlegen). Drei Blöcke, jeder in einer
+eigenen Transaktion, Inserts idempotent über `where not exists (… title = …)`:
+
+| Block | Inhalt | Rezepte | Zutaten | Schritte |
+|---|---|---|---|---|
+| A | vollständige Rezepte | 30 | 279 | 120 |
+| B | in der Quelle als unvollständig markiert | 11 | 97 | 34 |
+| C | Bœuf Bourguignon, **ohne Zubereitungsschritte** – auskommentiert | 1 | 19 | 0 |
+
+Block C verletzt `validateRecipeContent`
+([recipeValidation.ts:15](app/lib/recipeValidation.ts#L15)): das Rezept wäre über
+das eigene App-Formular nicht anlegbar. Die Quellnotiz enthält wirklich keine
+Schritte, geraten wird nichts – entweder Schritte ergänzen oder weglassen.
+
+Beim Abgleich des Exports gegen die 42 Quellnotizen gefunden und im Generator
+korrigiert (nicht in der Exportdatei – die bleibt unangetastet):
+
+- **Pizzateig und Crispy Enoki hatten im Export gar keine Zutaten.** Der Exporter
+  erkennt nur die Überschrift `## Zutaten`, diese beiden Notizen schreiben
+  `## Zutaten (8 Teiglinge)` bzw. `## Zutaten (Dill-Gurken-Dip)`. 15 Zutaten aus
+  den Notizen nachgetragen; bei Pizzateig der 8-Teiglinge-Satz, passend zu
+  `portionen: 8`. Alle übrigen 40 Rezepte stimmen zeilengenau mit ihrer Notiz
+  überein.
+- Fünf Namen hatte der Komma-Split zerrissen, u. a. `Rotwein (z. B. Merlot` und
+  `Frischkäse light (0` → wieder zusammengesetzt.
+- Vier Bruchmengen (`1/2 Bund Petersilie`) waren als `amount: null` durchgelaufen
+  → 0.5 bzw. 0.25 gesetzt.
+
+Vor dem Ausführen zu klären:
+
+- `prep_time` ist bei **Chili-Miso-Pilz-Pasta** und **Spargelrisotto** `null` –
+  die Notizen enthalten keine Zeitangabe. Ist die Spalte `NOT NULL`, brechen
+  genau diese beiden Inserts ab (Prüf-Query steht im Kopf der SQL-Datei).
+- **Pizzateig bekommt `prep_time = 2180`** (20 min + 36 h Gare). Der Export
+  rechnet bei `12–36 h` mit dem Maximum. Das Rezept fällt damit aus jedem
+  `max_prep_time`-Filter heraus.
+- Das vorhandene Testrezept **„Baked Oats Blueberry cheesecake"** ist inhaltlich
+  dasselbe wie das importierte **„Baked Oats Blaubeer-Cheesecake"**. Die
+  Titel-Prüfung greift bei unterschiedlicher Schreibweise nicht – die drei alten
+  Testrezepte am besten vorher löschen.
+- Zutaten aus mehrteiligen Rezepten verlieren ihre Bauteil-Überschrift
+  (`**Mohnschicht**`), weil das Schema keine Gruppierung kennt. Im Mohn-Käsekuchen
+  steht „Pck. Vanillepuddingpulver" dadurch zweimal untereinander.
+
+Nicht gesetzt werden `description`, `image_url` und sämtliche Nährwert- und
+Ernährungsflags außer `vegan`/`vegetarian`/`gluten_free` – sie laufen auf ihren
+Spalten-Default. Grund siehe nächster Abschnitt.
+
+#### RLS: die alten Policies laufen auf Rolle `public`
+
+Beim Gegenprüfen nach dem Einschalten von RLS aufgefallen: der Anon-Key aus der
+`.env` konnte weiterhin **alle 45 Rezepte und 154 Schritte** lesen. Grund sind
+Policies aus der Anfangszeit für Rolle `public` – die schließt `anon` ein:
+
+| Tabelle | Policy | Wirkung |
+|---|---|---|
+| `recipes` | „Rezepte sind öffentlich lesbar" | `select true` für anon |
+| `recipe_steps` | „Jeder kann Schritte lesen" | `select true` für anon |
+| `utensils` | „Utensilien sind öffentlich lesbar" | `select true` für anon |
+
+Policies werden mit **ODER** verknüpft. Eine zusätzliche, engere Policy schließt
+also nichts – die alte muss weg. `drop policy if exists` in
+[db/rls_rezept_tabellen.sql](db/rls_rezept_tabellen.sql) traf nur die eigenen
+Namen und ließ die fremden stehen.
+
+[db/rls_altpolicies_entfernen.sql](db/rls_altpolicies_entfernen.sql) entfernt die
+drei Lese-Policies plus fünf redundante Schreibregeln für `public`.
+
+**Lehre für die restlichen Tabellen:** vor jedem „RLS ist jetzt an" einmal
+`pg_policies` nach `roles = {public}` durchsehen.
+
+Erledigt am 02.08.2026, gegengeprüft mit dem Anon-Key (alle 0 Zeilen):
+
+| Datei | Tabellen |
+|---|---|
+| [db/rls_rezept_tabellen.sql](db/rls_rezept_tabellen.sql) | `recipes`, `ingredients`, `recipe_steps`, `utensils` |
+| [db/rls_altpolicies_entfernen.sql](db/rls_altpolicies_entfernen.sql) | dieselben, alte `public`-Policies raus |
+| [db/rls_profile_bewertungen.sql](db/rls_profile_bewertungen.sql) | `profiles`, `ratings`, `recipe_comments`, `recipe_scores` |
+
+`recipe_scores` war tatsächlich eine View – sie läuft jetzt mit
+`security_invoker = on`, und `anon` wurde das `select` entzogen (liefert 401).
+
+**Noch ungeprüft:** `swipes`, `user_preferences`, `user_recipe_preferences`,
+`pantry_items`, `shopping_list_items`, `comment_reports`, `ingredient_requests`,
+`ingredient_alternatives`, `groups`, `group_members`, `group_preferences`,
+`group_swipes`. Alle leer – von außen ist deshalb **nicht** messbar, ob sie zu
+sind. Nur `pg_policies` gibt darüber Auskunft.
+
+**Nebenwirkung:** seit die Policies auf `authenticated` stehen, lässt sich mit
+dem Anon-Key nichts mehr zählen. Zeilenzahlen nur noch im SQL-Editor prüfen.
+
+#### `ingredients` kann keine Rezeptzutaten speichern
+
+Beim ersten Ausführen des Imports aufgeschlagen:
+`ERROR: 42703: column "recipe_id" of relation "ingredients" does not exist`.
+
+`public.ingredients` hat nur `id, name, unit, sort_order, is_required, is_vegan`
+plus die acht Nährwert-Flags. **Weder `recipe_id` noch `amount`**, keine
+Fremdschlüsselbeziehung zu `recipes`, keine Zwischentabelle.
+
+Damit scheitert der Insert in
+[CreateRecipeScreen.tsx:223](app/screens/CreateRecipeScreen.tsx#L223) seit jeher –
+sein Fehler wird nicht geprüft, also lautlos. Die 0 Zeilen aus der Tabelle oben
+sind kein Zufall: über die App wurde noch nie eine Zutat gespeichert. Gleiches
+gilt für [EditRecipeScreen.tsx:271](app/screens/EditRecipeScreen.tsx#L271).
+`recipe_steps` und `utensils` sind dagegen vollständig.
+
+[db/fix_ingredients_schema.sql](db/fix_ingredients_schema.sql) ergänzt die beiden
+Spalten samt FK (`on delete cascade`) und Index – am 02.08.2026 ausgeführt, seither
+liegen 395 Zutaten in der Tabelle. Muss **vor** Import und RLS-Datei laufen, die
+RLS-Policies referenzieren `ingredients.recipe_id` ebenfalls.
+
+Die Tabelle hatte übrigens RLS an und **keine einzige Policy** – deshalb meldete
+der Anon-Key auch nach dem Import noch 0 Zeilen, obwohl alles drin war. Zum
+Zählen von außen taugt der Anon-Key nur, wenn die Policy-Lage bekannt ist.
+
+Offen bleibt, wie die Tabelle in diesen Zustand kam. Die Spaltenliste
+(`name, unit, is_vegan` + Flags) sieht der gedachten `ingredient_suggestions`
+sehr ähnlich – gut möglich, dass beim Anlegen die falsche Definition erwischt
+wurde. Vor weiteren Annahmen das echte Schema im Dashboard ansehen; per REST
+lassen sich nur Spaltennamen erraten, nicht Typen, Defaults oder Constraints.
+
+#### Nebenbefund: `ingredient_suggestions` existiert nicht
+
+Zusätzlich zu `recipe_versions` und `recipe_alternative_exclusions` fehlen in der
+Datenbank auch **`ingredient_suggestions`** und **`utensil_suggestions`** (per
+REST geprüft, beide 404 „Could not find the table"). Damit ist mehr tot als
+gedacht: die Zutaten-Autovervollständigung
+([useIngredientSuggestions.ts:38](app/hooks/useIngredientSuggestions.ts#L38)), die
+veganen Alternativen und vor allem die **Ableitung der Nährwert-Flags**
+([CreateRecipeScreen.tsx:179](app/screens/CreateRecipeScreen.tsx#L179) setzt sie
+per ODER über die Zutaten-Flags, die aus dieser Tabelle stammen).
+
+Folge für den Import: die acht Nährwert-Flags und `ingredients.is_vegan` lassen
+sich derzeit **überhaupt nicht** befüllen, weder von Hand noch abgeleitet. Alle
+42 Rezepte kommen mit `high_protein = false` usw. in die DB. Sobald die Tabelle
+existiert und gefüllt ist, nachziehen mit einem `update` über den Namensabgleich –
+dieselbe Logik, die die App beim Speichern verwendet.
 
 ### E. Aufzuräumen: Testaccount vom 01.08.2026
 

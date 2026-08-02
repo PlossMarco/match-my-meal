@@ -10,6 +10,10 @@ const API_KEY = process.env.EXPO_PUBLIC_REVENUECAT_API_KEY ?? '';
 const TEST_MODE = process.env.EXPO_PUBLIC_TEST_MODE === 'true';
 
 export function initializePurchases() {
+  // Im Testmodus gar nicht erst konfigurieren: der Rest des Hooks umgeht
+  // RevenueCat ohnehin, und ein Test-Store-Key (test_…) laesst sich in einem
+  // Release-APK nicht konfigurieren – die SDK verlangt dort einen Store-Key.
+  if (TEST_MODE) return;
   if (!API_KEY || API_KEY === 'HIER_DEINEN_KEY_EINTRAGEN') return;
   Purchases.configure({ apiKey: API_KEY });
 }
