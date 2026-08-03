@@ -35,7 +35,7 @@ export const SwipeScreen = () => {
   } = usePreferencesContext();
 
   const excludedIds = [...(hiddenRecipeIds ?? []), ...(favoriteRecipeIds ?? [])];
-  const { recipes, loading, error, reload, loadMore, hasMore } = useRecipes(
+  const { recipes, loading, error, reload, loadMore, loadNewer, hasMore, generation } = useRecipes(
     preferences,
     excludedIds,
     'best',
@@ -118,13 +118,21 @@ export const SwipeScreen = () => {
   // currentIndexRef: aktueller Index der obersten Karte (Ref = kein Re-render nötig)
   const currentIndexRef = useRef(0);
 
-  // Nach Reload neues recipes-Array → Indizes zurücksetzen
+  // Länge als Ref, damit der Fokus-Effekt sie lesen kann ohne davon abzuhängen
+  const recipesLengthRef = useRef(0);
+  recipesLengthRef.current = recipes.length;
+
+  // Nur bei komplett neuem Stapel zurücksetzen, nicht beim Anhängen
+  // (generation zählt ausschließlich bei einem Neuaufbau hoch)
   useEffect(() => {
     setCardStartIndex(0);
     currentIndexRef.current = 0;
-  }, [recipes]);
+  }, [generation]);
 
-  // Beim Zurückkehren zum Tab still neu laden (kein Spinner)
+  // Beim Zurückkehren zum Tab nur nachladen, wenn der Stapel wirklich durch
+  // ist. Vorher wurde hier bedingungslos neu geladen – aus der Detailansicht
+  // zurückzukommen erzeugte damit einen frisch gemischten Stapel, und das
+  // gerade angesehene Rezept war weg.
   const isFirstFocus = useRef(true);
   useFocusEffect(
     useCallback(() => {
@@ -132,9 +140,16 @@ export const SwipeScreen = () => {
         isFirstFocus.current = false;
         return;
       }
-      reload(true);
-      setSwiperKey(prev => prev + 1);
-    }, [reload]),
+      if (currentIndexRef.current >= recipesLengthRef.current) {
+        // Stapel ist durch – kompletter Neuaufbau ist hier genau richtig
+        reload(true);
+        setSwiperKey(prev => prev + 1);
+      } else {
+        // Mitten im Stapel: nur Neuzugänge hinten anhängen. Die aktuelle
+        // Karte und die Position bleiben, wo sie sind.
+        loadNewer();
+      }
+    }, [reload, loadNewer]),
   );
 
   const pressDislike = () => {
