@@ -126,13 +126,14 @@ export const useGroupRecipes = (groupId: string, excludedIds: string[] = []) => 
       query = query.or(`created_by.neq.${user.id},created_by.is.null`);
 
       // Bereits geswifte in dieser Gruppe ausschließen
+      // not() braucht rohe PostgREST-Syntax mit Klammern, siehe useRecipes.ts:67
       if (alreadySwiped.length > 0) {
-        query = query.not('id', 'in', alreadySwiped);
+        query = query.not('id', 'in', `(${alreadySwiped.join(',')})`);
       }
 
       // Vom Aufrufer übergebene IDs ausschließen (z.B. eigene Favoriten)
       if (excludedIds.length > 0) {
-        query = query.not('id', 'in', excludedIds);
+        query = query.not('id', 'in', `(${excludedIds.join(',')})`);
       }
 
       // Kombinierte Diätpräferenzen anwenden

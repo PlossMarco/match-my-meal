@@ -10,7 +10,8 @@ export const DietPreferencesScreen = () => {
   const navigation = useNavigation();
   const { preferences, savePreferences } = usePreferencesContext();
   const theme = useTheme();
-  const [limitTime, setLimitTime] = useState(preferences.max_prep_time < 120);
+  // 0 = kein Limit. useRecipes.ts:88 filtert nur bei einem Wert > 0.
+  const [limitTime, setLimitTime] = useState(preferences.max_prep_time > 0);
 
   const toggle = (key: keyof Preferences) => {
     if (typeof preferences[key] === 'boolean') {
@@ -71,7 +72,11 @@ export const DietPreferencesScreen = () => {
             value={limitTime}
             onValueChange={value => {
               setLimitTime(value);
-              if (!value) savePreferences({ ...preferences, max_prep_time: 120 });
+              // Aus = 0 = wirklich kein Limit. Vorher stand hier 120, was den
+              // Filter stillschweigend aktiv liess, obwohl der Schalter aus war.
+              // Beim Einschalten ohne bisherigen Wert auf 60 Minuten starten.
+              if (!value) savePreferences({ ...preferences, max_prep_time: 0 });
+              else if (!preferences.max_prep_time) savePreferences({ ...preferences, max_prep_time: 60 });
             }}
             trackColor={{ true: theme.accent }}
           />

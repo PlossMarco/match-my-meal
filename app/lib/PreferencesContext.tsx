@@ -106,13 +106,21 @@ export const PreferencesProvider = ({ children }: { children: ReactNode }) => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      await supabase
+      const { error } = await supabase
         .from('user_preferences')
         .upsert({
           user_id: user.id,
           ...newPreferences,
           updated_at: new Date(),
         }, { onConflict: 'user_id' }); // Bei doppeltem user_id updaten
+
+      // Vorher wurde der Fehler verworfen und der State trotzdem gesetzt:
+      // die App sah gespeichert aus, beim naechsten Start waren die alten
+      // Werte zurueck. Jetzt gewinnt die Datenbank.
+      if (error) {
+        console.error('Präferenzen konnten nicht gespeichert werden:', error);
+        return;
+      }
 
       setPreferences(newPreferences);
     } catch (err) {

@@ -43,6 +43,9 @@ export const useRecipes = (
   const loadRecipes = useCallback(async (isReload = false, isLoadMore = false) => {
     try {
       if (!isReload && !isLoadMore) setLoading(true);
+      // Fehler eines vorherigen Versuchs verwerfen – sonst bleibt der
+      // SwipeScreen bis zum App-Neustart auf der Fehlermeldung stehen.
+      setError(null);
 
       const { data: { user } } = await supabase.auth.getUser();
 
@@ -64,7 +67,10 @@ export const useRecipes = (
       }
 
       if (hiddenRecipeIds.length > 0) {
-        query = query.not('id', 'in', hiddenRecipeIds);
+        // not() erwartet rohe PostgREST-Syntax, also (a,b,c) mit Klammern.
+        // Ein Array wird zu "not.in.a,b" und PostgREST antwortet mit 400 –
+        // dann schlug die ganze Abfrage fehl und es kam gar kein Rezept an.
+        query = query.not('id', 'in', `(${hiddenRecipeIds.join(',')})`);
       }
 
       // Nur Rezepte vom Snapshot-Zeitpunkt oder älter (konsistente Reihenfolge)
