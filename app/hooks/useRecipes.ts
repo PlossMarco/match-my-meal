@@ -256,11 +256,15 @@ export const useRecipes = (
       if (requestId === requestIdRef.current) setError('Rezepte konnten nicht geladen werden');
       console.error(err);
     } finally {
-      // Eine überholte Antwort darf den Zustand des neueren Laufs nicht anfassen
+      // Eine überholte Antwort darf den Stapel des neueren Laufs nicht
+      // überschreiben – das regeln die Prüfungen oben.
       if (requestId === requestIdRef.current) {
         inFlightRef.current = false;
-        if (mode === 'initial') setLoading(false);
       }
+      // Die Ladeanzeige dagegen IMMER wegräumen, egal in welchem Modus und
+      // egal ob überholt. Sonst genügt ein überholter Erstaufruf, und der
+      // Screen bleibt für immer im Spinner stehen.
+      setLoading(false);
     }
   // Nur echte Filteränderungen bauen den Stapel neu auf.
   // eslint-disable-next-line react-hooks/exhaustive-deps

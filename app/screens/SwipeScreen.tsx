@@ -140,6 +140,10 @@ export const SwipeScreen = () => {
         isFirstFocus.current = false;
         return;
       }
+      // Noch kein Stapel da? Dann läuft der Erstaufbau gerade oder es gibt
+      // schlicht nichts. Hier nachzuladen würde den Erstaufbau nur überholen.
+      if (recipesLengthRef.current === 0) return;
+
       if (currentIndexRef.current >= recipesLengthRef.current) {
         // Stapel ist durch – kompletter Neuaufbau ist hier genau richtig
         reload(true);
