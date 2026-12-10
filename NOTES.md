@@ -478,6 +478,118 @@ sich derzeit **überhaupt nicht** befüllen, weder von Hand noch abgeleitet. All
 existiert und gefüllt ist, nachziehen mit einem `update` über den Namensabgleich –
 dieselbe Logik, die die App beim Speichern verwendet.
 
+### D2. `.not('id','in', array)` bricht den Swipe nach dem ersten Like ✅ behoben
+
+Gefunden am 02.08.2026, nachdem zwei Testnutzer je nur zwei bis drei Karten sahen.
+
+`not()` erwartet **rohe PostgREST-Syntax**, dokumentiert in
+`node_modules/@supabase/postgrest-js/src/PostgrestFilterBuilder.ts:1805`:
+`.not('id', 'in', '(5,6,7)')` – mit Klammern. Übergibt man ein Array, baut die
+Bibliothek `not.in.uuid1,uuid2`, und PostgREST antwortet mit **400**
+(`PGRST100, unexpected "1" expecting "("`). Gegen die Live-API verifiziert.
+
+Der Ablauf, der es so gut versteckt hat:
+
+1. Frisch gestartet ist `excludedIds` leer, der kaputte Zweig wird übersprungen –
+   die Abfrage geht durch, Karten erscheinen.
+2. Beim ersten Like wächst `favoriteRecipeIds`
+   ([SwipeScreen.tsx:37](app/screens/SwipeScreen.tsx#L37)), `excludedKey` ändert
+   sich, `useRecipes` lädt neu.
+3. Ab jetzt 400 bei **jeder** Abfrage. Betroffen war damit jeder Nutzer, der
+   jemals etwas geliked oder ausgeblendet hatte.
+
+Behoben in [useRecipes.ts:73](app/hooks/useRecipes.ts#L73) und
+[useGroupRecipes.ts:130](app/hooks/useGroupRecipes.ts#L130) (dort zweimal).
+
+Zwei Folgefunde, gleich mitbehoben:
+
+- `setError` wurde nie zurückgesetzt. Einmal im Fehlerzustand blieb der
+  SwipeScreen bis zum App-Neustart auf der Meldung stehen, auch wenn die
+  nächste Abfrage wieder funktioniert hätte.
+- [PreferencesContext.tsx:109](app/lib/PreferencesContext.tsx#L109) verwarf den
+  Fehler des Upserts und setzte den lokalen State trotzdem. Präferenzen sahen
+  gespeichert aus und waren beim nächsten Start wieder alt.
+- [DietPreferencesScreen.tsx:74](app/screens/DietPreferencesScreen.tsx#L74)
+  speicherte beim Ausschalten von „Zeit begrenzen" den Wert **120** statt 0.
+  `useRecipes` filtert bei jedem Wert ungleich 0 – der Schalter zeigte „aus"
+  und begrenzte weiter. Jetzt 0 = wirklich kein Limit.
+
+**Alle vier brauchen einen neuen Build.** Ohne Build hilft nur, die
+Ausschlusslisten leer zu halten (`swipes` und `user_recipe_preferences.hidden`).
+
+### D3. ~~Der Swipe-Stapel lädt sich ständig neu~~ – behoben am 02.08.2026 ✅
+
+Gemeldet und noch am selben Tag behoben.
+
+Symptome:
+- Detailansicht öffnen und zurück zum Swipen → das Rezept ist weg, der Stapel
+  ist neu aufgebaut.
+- Beim Swipen sieht man die darunterliegende Karte bereits – auch dort wird
+  neu geladen, die Karte wechselt also unter der Hand.
+
+Die Mechanik dahinter steckt in [useRecipes.ts](app/hooks/useRecipes.ts):
+
+```js
+useEffect(() => { loadRecipes(); }, [loadRecipes]);
+```
+
+`loadRecipes` ist ein `useCallback`, dessen Abhängigkeiten unter anderem
+`excludedKey`, `offset` und `snapshotTimestamp` enthalten. Jede Änderung an
+einer davon erzeugt eine neue Funktionsidentität, der Effekt feuert, und der
+Aufruf ohne Argumente bedeutet `isLoadMore = false` → `setRecipes(weighted)`
+**ersetzt den kompletten Stapel**, inklusive neuem `weightedShuffle`.
+
+Zwei Auslöser reichen im Alltag völlig aus:
+
+1. **Jeder Like.** `favoriteRecipeIds` wächst → `excludedKey` ändert sich →
+   voller Neuaufbau. Das erklärt die springende Karte darunter.
+2. **`loadMore`.** Es setzt `offset`, was wieder die Identität von
+   `loadRecipes` ändert → der Effekt lädt Seite 2 und **ersetzt** damit die
+   Liste, statt anzuhängen. Das eigentlich dafür gedachte
+   `isLoadMore = true` läuft nur beim direkten Aufruf.
+
+Dazu kam ein zweiter Auslöser, der die Rückkehr aus der Detailansicht erklärt:
+`useFocusEffect` im SwipeScreen rief bedingungslos `reload(true)` auf und
+erhöhte den `swiperKey`. Jeder Tab-Wechsel erzeugte damit einen neu gemischten
+Stapel ab Karte 1.
+
+**Umgesetzt:**
+
+- `useRecipes` arbeitet jetzt mit `LoadMode` (`initial` / `refresh` / `more` /
+  `newer`). `offset`, Snapshot und Ausschlussliste liegen in Refs und hängen
+  nicht mehr an der Callback-Identität – nur echte Filteränderungen bauen den
+  Stapel neu auf.
+- `more` hängt an, statt zu ersetzen, und filtert dabei bereits geladene IDs
+  heraus.
+- Neu: `loadNewer()` holt ausschließlich Rezepte, die seit dem letzten Blick
+  dazugekommen sind (`created_at > newestSeen`), und hängt sie hinten an. Damit
+  bleibt die ursprüngliche Absicht erhalten – neue Rezepte müssen nicht warten,
+  bis der Stapel leer ist – ohne die Position des Nutzers anzutasten.
+- Der Fokus-Effekt entscheidet danach: Stapel durch → `reload`, mitten drin →
+  `loadNewer`.
+- Neuer Rückgabewert `generation`, zählt nur bei echtem Neuaufbau hoch. Der
+  SwipeScreen setzt seinen Kartenindex daran zurück statt an der Array-Identität
+  von `recipes`, die sich beim Anhängen ebenfalls ändert.
+- Laufende Nummer je Abfrage: überholte Antworten werden verworfen, statt einen
+  neueren Filterstand zu überschreiben.
+- `id` als zweites Sortierkriterium. Alle 30 Rezepte aus Block A teilen sich
+  ihren `created_at` (gleiche Transaktion) – ohne eindeutige Sortierung konnte
+  Seite 2 Zeilen von Seite 1 wiederholen.
+
+**Ungetestet.** Typprüfung läuft durch, der Ablauf im Gerät ist nicht
+verifiziert – das gehört in die erste Testrunde nach dem Build.
+
+### D4. Offen: ohne `expo-updates` ist jede Korrektur ein neuer Build
+
+`expo-updates` ist nicht installiert, in der app.json fehlen `updates` und
+`runtimeVersion`. Jede Änderung – auch eine einzeilige an einer JS-Datei –
+bedeutet einen kompletten Build und eine neue Installationsrunde bei allen
+Testern.
+
+Einmal `expo-updates` nachrüsten (nativer Build nötig), danach reicht
+`eas update`, und die Tester bekommen Änderungen beim nächsten App-Start.
+Solange die Testphase läuft, zahlt sich das nach dem zweiten Fix aus.
+
 ### E. Aufzuräumen: Testaccount vom 01.08.2026
 
 Beim Verifizieren angelegt und **nicht entfernt** – `delete_own_account` ist ja
